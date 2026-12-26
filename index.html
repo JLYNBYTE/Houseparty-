@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#100d18">
+  <meta name="description" content="Private Lounge – eure geschlossene Community-Spielelounge">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="stylesheet" href="./styles.css">
+  <title>Private Lounge</title>
+</head>
+<body>
+  <main class="shell">
+    <header class="brand">
+      <div class="brand-mark">PL</div>
+      <div><p class="eyebrow">PRIVATE COMMUNITY</p><h1>Private Lounge</h1></div>
+    </header>
+
+    <section id="login-view" class="panel">
+      <p class="eyebrow">WILLKOMMEN ZURÜCK</p>
+      <h2>Einloggen</h2>
+      <p class="muted">Der Zugang ist nur für freigeschaltete Mitglieder.</p>
+      <form id="login-form">
+        <label for="email">E-Mail-Adresse</label>
+        <input id="email" type="email" autocomplete="username" required placeholder="name@beispiel.de">
+        <label for="password">Passwort</label>
+        <input id="password" type="password" autocomplete="current-password" required placeholder="Dein Passwort">
+        <button id="login-button" type="submit">Anmelden</button>
+      </form>
+      <p id="login-message" class="message" role="status"></p>
+    </section>
+
+    <section id="member-view" class="panel hidden">
+      <p class="eyebrow">COMMUNITY-STATUS</p>
+      <h2 id="welcome-title">Willkommen</h2>
+      <p id="member-status" class="muted"></p>
+      <div id="lounge-card" class="lounge-card hidden">
+        <span class="online-dot"></span>
+        <div><strong>Gemeinsame Lounge</strong><p class="muted">Der Raum ist bereit. Videochat und Spiele folgen im nächsten Entwicklungsabschnitt.</p></div>
+      </div>
+      <button id="logout-button" class="secondary" type="button">Abmelden</button>
+      <p id="member-message" class="message" role="status"></p>
+    </section>
+
+    <footer>Private Lounge · Geschlossener Mitgliederbereich</footer>
+  </main>
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
