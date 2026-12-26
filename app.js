@@ -10,10 +10,17 @@ const loungeCard = $("#lounge-card"), onlineMembers = $("#online-members");
 const onlineCount = $("#online-count"), loungeConnection = $("#lounge-connection");
 const adminView = $("#admin-view"), adminMessage = $("#admin-message");
 const membersList = $("#members-list");
-const configured = typeof SUPABASE_PUBLISHABLE_KEY === "string" && SUPABASE_PUBLISHABLE_KEY.startsWith("sb_publishable_");
+const chatView = $("#chat-view"), chatMessages = $("#chat-messages");
+const chatMessageForm = $("#chat-message-form"), chatInput = $("#chat-input");
+const chatSendButton = $("#chat-send-button"), chatMessageStatus = $("#chat-message-status");
+const configured = typeof SUPABASE_PUBLISHABLE_KEY === "string"
+  && SUPABASE_PUBLISHABLE_KEY.startsWith("sb_publishable_");
 
 let supabase = null, currentProfile = null, currentUserId = null;
 let loadingSession = false, loungeChannel = null;
+let chatLoaded = false;
+const renderedMessageIds = new Set();
+const profileNameCache = new Map();
 
 if (configured) supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
 else loginMessage.textContent = "Einrichtung fehlt noch: Bitte den Publishable Key in config.js eintragen.";
@@ -21,13 +28,26 @@ else loginMessage.textContent = "Einrichtung fehlt noch: Bitte den Publishable K
 function showLogin(message = "") {
   loginView.classList.remove("hidden");
   memberView.classList.add("hidden");
+  chatView?.classList.add("hidden");
   loginMessage.textContent = message;
   currentProfile = null;
   currentUserId = null;
+  chatLoaded = false;
+  renderedMessageIds.clear();
+  profileNameCache.clear();
 }
 function showMember() {
   loginView.classList.add("hidden");
   memberView.classList.remove("hidden");
+}
+function showLounge() {
+  chatView.classList.add("hidden");
+  loungeCard.classList.remove("hidden");
+}
+function showChat() {
+  loungeCard.classList.add("hidden");
+  chatView.classList.remove("hidden");
+  loadChatMessages();
 }
 function statusLabel(status) {
   return ({ approved: "Freigeschaltet", pending: "Wartet auf Freigabe", blocked: "Gesperrt" })[status] || status || "Unbekannt";
@@ -36,6 +56,12 @@ function dateLabel(value) {
   if (!value) return "—";
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? "—" : date.toLocaleDateString("de-DE");
+}
+function timeLabel(value) {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime())
+    ? ""
+    : date.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
 }
 
 function renderOnlineMembers() {
@@ -94,12 +120,119 @@ async function stopLoungePresence() {
   if (onlineMembers) onlineMembers.replaceChildren();
   if (onlineCount) onlineCount.textContent = "0";
   if (loungeConnection) loungeConnection.textContent = "Nicht verbunden";
+  if (chatMessages) chatMessages.replaceChildren();
+  renderedMessageIds.clear();
+  chatLoaded = false;
+}
+
+function renderChatMessage(message, senderName) {
+  if (!chatMessages || renderedMessageIds.has(String(message.id))) return;
+  renderedMessageIds.add(String(message.id));
+
+  const row = document.createElement("article");
+  row.className = message.sender_id === currentUserId ? "chat-message own" : "chat-message";
+  const bubble = document.createElement("div");
+  bubble.className = "chat-bubble";
+  const sender = document.createElement("strong");
+  sender.className = "chat-sender";
+  sender.textContent = message.sender_id === currentUserId ? `${senderName} (Du)` : senderName;
+  const body = document.createElement("p");
+  body.className = "chat-body";
+  body.textContent = message.body;
+  const time = document.createElement("time");
+  time.className = "chat-time";
+  time.dateTime = message.created_at;
+  time.textContent = timeLabel(message.created_at);
+  bubble.append(sender, body, time);
+  row.append(bubble);
+  chatMessages.append(row);
+  chatMessages.scrollTop = chatMessages.scrollHeight;
+}
+
+async function getSenderName(userId) {
+  if (profileNameCache.has(userId)) return profileNameCache.get(userId);
+  if (userId === currentUserId && currentProfile?.display_name) {
+    profileNameCache.set(userId, currentProfile.display_name);
+    return currentProfile.display_name;
+  }
+  const { data, error } = await supabase.from("profiles")
+    .select("display_name").eq("id", userId).maybeSingle();
+  const name = !error && data?.display_name ? data.display_name : "Mitglied";
+  profileNameCache.set(userId, name);
+  return name;
+}
+
+async function displayIncomingMessage(message) {
+  if (!message || renderedMessageIds.has(String(message.id))) return;
+  const name = await getSenderName(message.sender_id);
+  renderChatMessage(message, name);
+}
+
+async function loadChatMessages() {
+  if (!supabase || !currentUserId || !chatMessages) return;
+  chatMessageStatus.textContent = "Nachrichten werden geladen …";
+  chatMessages.replaceChildren();
+  renderedMessageIds.clear();
+
+  const { data, error } = await supabase.from("lounge_messages")
+    .select("id, sender_id, body, created_at")
+    .order("created_at", { ascending: false })
+    .limit(100);
+
+  if (error) {
+    chatMessageStatus.textContent = `Chat konnte nicht geladen werden: ${error.message}`;
+    return;
+  }
+
+  const messages = (data || []).slice().reverse();
+  const senderIds = [...new Set(messages.map((m) => m.sender_id))];
+  if (senderIds.length) {
+    const { data: profiles } = await supabase.from("profiles")
+      .select("id, display_name").in("id", senderIds);
+    for (const profile of profiles || []) {
+      profileNameCache.set(profile.id, profile.display_name || "Mitglied");
+    }
+  }
+  for (const message of messages) {
+    renderChatMessage(message, profileNameCache.get(message.sender_id) || "Mitglied");
+  }
+  chatLoaded = true;
+  chatMessageStatus.textContent = messages.length
+    ? "Die letzten 100 Nachrichten werden angezeigt."
+    : "Noch keine Nachrichten. Schreibe die erste Nachricht!";
+}
+
+async function sendChatMessage(event) {
+  event.preventDefault();
+  if (!supabase || !currentUserId) return;
+  const body = chatInput.value.trim();
+  if (!body) return;
+  if (body.length > 1000) {
+    chatMessageStatus.textContent = "Eine Nachricht darf höchstens 1.000 Zeichen enthalten.";
+    return;
+  }
+  chatSendButton.disabled = true;
+  chatMessageStatus.textContent = "Nachricht wird gesendet …";
+  const { data, error } = await supabase.from("lounge_messages")
+    .insert({ sender_id: currentUserId, body })
+    .select("id, sender_id, body, created_at")
+    .single();
+  chatSendButton.disabled = false;
+  if (error) {
+    chatMessageStatus.textContent = `Nachricht konnte nicht gesendet werden: ${error.message}`;
+    return;
+  }
+  chatInput.value = "";
+  chatMessageStatus.textContent = "";
+  await displayIncomingMessage(data);
+  chatInput.focus();
 }
 
 async function startLoungePresence(session, profile) {
   await stopLoungePresence();
   if (!supabase || !session?.user?.id || profile?.status !== "approved") return;
   currentUserId = session.user.id;
+  profileNameCache.set(currentUserId, profile.display_name || "Mitglied");
   loungeConnection.textContent = "Verbinde …";
   const channel = supabase.channel("sarya-lounge", {
     config: { private: true, presence: { key: session.user.id } }
@@ -108,6 +241,13 @@ async function startLoungePresence(session, profile) {
   channel.on("presence", { event: "sync" }, renderOnlineMembers);
   channel.on("presence", { event: "join" }, renderOnlineMembers);
   channel.on("presence", { event: "leave" }, renderOnlineMembers);
+  channel.on("postgres_changes", {
+    event: "INSERT",
+    schema: "public",
+    table: "lounge_messages"
+  }, (payload) => {
+    if (payload.new) displayIncomingMessage(payload.new);
+  });
   channel.subscribe(async (status, error) => {
     if (loungeChannel !== channel) return;
     if (status === "SUBSCRIBED") {
@@ -220,10 +360,12 @@ async function renderSession(session) {
     await stopLoungePresence();
     if (!session) { showLogin(); return; }
     showMember();
+    showLounge();
     memberMessage.textContent = "Profil wird geladen …";
     adminMessage.textContent = "";
     adminView.classList.add("hidden");
     loungeCard.classList.add("hidden");
+    chatView.classList.add("hidden");
     const { data: profile, error } = await supabase.from("profiles")
       .select("display_name, role, status").eq("id", session.user.id).single();
     if (error || !profile) {
@@ -280,6 +422,9 @@ $("#logout-button").addEventListener("click", async () => {
   showLogin("Du wurdest abgemeldet.");
 });
 $("#refresh-members").addEventListener("click", loadMembers);
+$("#open-chat-button").addEventListener("click", showChat);
+$("#back-to-lounge-button").addEventListener("click", showLounge);
+chatMessageForm.addEventListener("submit", sendChatMessage);
 
 if (supabase) {
   const { data: { session } } = await supabase.auth.getSession();
