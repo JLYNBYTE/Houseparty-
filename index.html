@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#100d18">
-  <meta name="description" content="🍿 SARYA House Party – eure private Community. Your crew. Your party.">
+  <meta name="description" content="🍿 SARYA House Party – eure private Community.">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="stylesheet" href="./styles.css">
   <title>🍿 SARYA House Party</title>
@@ -37,6 +37,42 @@
       <p class="eyebrow">SARYA COMMUNITY</p>
       <h2 id="welcome-title">Willkommen</h2>
       <p id="member-status" class="muted"></p>
+
+      <section id="admin-view" class="admin-section hidden" aria-labelledby="admin-title">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">ADMIN-BEREICH</p>
+            <h2 id="admin-title">🍿 SARYA House Party</h2>
+            <p class="section-subtitle">— MITGLIEDERVERWALTUNG —</p>
+          </div>
+          <span class="admin-tag">ADMIN</span>
+        </div>
+
+        <div class="stats-grid">
+          <div class="stat-card">
+            <strong id="approved-count">–</strong>
+            <span>Freigeschaltet</span>
+          </div>
+          <div class="stat-card">
+            <strong id="free-count">–</strong>
+            <span>Freie Plätze</span>
+          </div>
+          <div class="stat-card">
+            <strong id="pending-count">–</strong>
+            <span>Ausstehend</span>
+          </div>
+        </div>
+
+        <div class="members-heading">
+          <h3>Mitglieder</h3>
+          <button id="refresh-members" class="small-button secondary" type="button">Aktualisieren</button>
+        </div>
+        <p id="admin-message" class="message" role="status"></p>
+        <div id="members-list" class="members-list" aria-live="polite">
+          <p class="muted">Mitglieder werden geladen …</p>
+        </div>
+      </section>
+
       <div id="lounge-card" class="lounge-card hidden">
         <span class="online-dot"></span>
         <div><strong>🍿 Unsere gemeinsame Lounge</strong><p class="muted">Der Raum ist bereit. Videochat und Spiele folgen im nächsten Entwicklungsabschnitt.</p></div>
