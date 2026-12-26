@@ -1,5 +1,5 @@
-const CACHE_NAME = "private-lounge-shell-v1";
-const ASSETS = ["./", "./index.html", "./styles.css", "./config.js", "./manifest.webmanifest"];
+const CACHE_NAME = "sarya-house-party-shell-v2";
+const ASSETS = ["./", "./index.html", "./styles.css", "./app.js", "./config.js", "./manifest.webmanifest"];
 self.addEventListener("install", event => {
   event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(ASSETS)));
   self.skipWaiting();

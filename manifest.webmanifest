@@ -1,9 +1,9 @@
 {
-  "name": "Private Lounge",
-  "short_name": "Lounge",
+  "name": "🍿 SARYA House Party",
+  "short_name": "SARYA 🍿",
   "start_url": "./",
   "display": "standalone",
   "background_color": "#100d18",
   "theme_color": "#100d18",
-  "description": "Private Community-Spielelounge"
+  "description": "Deine private Community – YOUR CREW. YOUR PARTY."
 }
