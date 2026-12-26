@@ -18,7 +18,6 @@
         <h1>SARYA <span>HOUSE PARTY</span></h1>
       </div>
     </header>
-
     <section id="login-view" class="panel">
       <p class="eyebrow">SCHÖN, DASS DU DA BIST</p>
       <h2>Willkommen zurück.</h2>
@@ -32,12 +31,10 @@
       </form>
       <p id="login-message" class="message" role="status"></p>
     </section>
-
     <section id="member-view" class="panel hidden">
       <p class="eyebrow">SARYA COMMUNITY</p>
       <h2 id="welcome-title">Willkommen</h2>
       <p id="member-status" class="muted"></p>
-
       <section id="admin-view" class="admin-section hidden" aria-labelledby="admin-title">
         <div class="section-heading">
           <div>
@@ -47,40 +44,31 @@
           </div>
           <span class="admin-tag">ADMIN</span>
         </div>
-
         <div class="stats-grid">
-          <div class="stat-card">
-            <strong id="approved-count">–</strong>
-            <span>Freigeschaltet</span>
-          </div>
-          <div class="stat-card">
-            <strong id="free-count">–</strong>
-            <span>Freie Plätze</span>
-          </div>
-          <div class="stat-card">
-            <strong id="pending-count">–</strong>
-            <span>Ausstehend</span>
-          </div>
+          <div class="stat-card"><strong id="approved-count">–</strong><span>Freigeschaltet</span></div>
+          <div class="stat-card"><strong id="free-count">–</strong><span>Freie Plätze</span></div>
+          <div class="stat-card"><strong id="pending-count">–</strong><span>Ausstehend</span></div>
         </div>
-
         <div class="members-heading">
           <h3>Mitglieder</h3>
           <button id="refresh-members" class="small-button secondary" type="button">Aktualisieren</button>
         </div>
         <p id="admin-message" class="message" role="status"></p>
-        <div id="members-list" class="members-list" aria-live="polite">
-          <p class="muted">Mitglieder werden geladen …</p>
-        </div>
+        <div id="members-list" class="members-list" aria-live="polite"><p class="muted">Mitglieder werden geladen …</p></div>
       </section>
-
-      <div id="lounge-card" class="lounge-card hidden">
-        <span class="online-dot"></span>
-        <div><strong>🍿 Unsere gemeinsame Lounge</strong><p class="muted">Der Raum ist bereit. Videochat und Spiele folgen im nächsten Entwicklungsabschnitt.</p></div>
-      </div>
+      <section id="lounge-card" class="lounge-card hidden" aria-labelledby="lounge-title">
+        <div class="lounge-header">
+          <div><p class="eyebrow">GEMEINSAME LOUNGE</p><h3 id="lounge-title">🍿 SARYA House Party</h3></div>
+          <span class="lounge-status"><span class="online-live-dot"></span><span id="lounge-connection">Verbinde …</span></span>
+        </div>
+        <div class="online-heading"><h3>Wer ist gerade dabei?</h3><span class="online-count"><span id="online-count">0</span> online</span></div>
+        <div id="online-members" class="online-members" aria-live="polite"><p class="online-empty">Online-Status wird geladen …</p></div>
+        <div class="lounge-next-step" aria-disabled="true">Gemeinsamer Raum – folgt als nächster Schritt</div>
+        <p class="lounge-note">Die Online-Anzeige ist live. Videochat und Spiele folgen im nächsten Entwicklungsabschnitt.</p>
+      </section>
       <button id="logout-button" class="secondary" type="button">Abmelden</button>
       <p id="member-message" class="message" role="status"></p>
     </section>
-
     <footer>🍿 SARYA House Party · YOUR CREW. YOUR PARTY.</footer>
   </main>
   <script type="module" src="./app.js"></script>
