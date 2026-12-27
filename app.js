@@ -25,6 +25,7 @@ const configured = typeof SUPABASE_PUBLISHABLE_KEY === "string" &&
 let supabase = null, currentProfile = null, currentUserId = null;
 let loadingSession = false, loungeChannel = null, livekitRoom = null;
 let micEnabled = true, cameraEnabled = true;
+let cameraFacingMode = "user";
 const renderedMessageIds = new Set(), profileNameCache = new Map(), videoTiles = new Map();
 
 if (configured) supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
@@ -313,6 +314,7 @@ async function joinVideoRoom() {
       videoGrid.replaceChildren(); videoTiles.clear(); livekitRoom = null;
       videoJoinButton.disabled = false; videoJoinButton.classList.remove("hidden");
       videoLeaveButton.classList.add("hidden"); videoMicButton.classList.add("hidden"); videoCameraButton.classList.add("hidden");
+      $("#video-switch-camera-button").classList.add("hidden");
       setVideoStatus("Videochat-Verbindung beendet.");
     });
     await room.connect(data.serverUrl, data.token);
@@ -324,6 +326,7 @@ async function joinVideoRoom() {
         if (publication.track?.kind === Track.Kind.Audio) attachAudio(publication.track);
       }
     }
+    cameraFacingMode = "user";
     await room.localParticipant.setCameraEnabled(true);
     await room.localParticipant.setMicrophoneEnabled(true);
 
@@ -336,6 +339,8 @@ async function joinVideoRoom() {
     micEnabled = true; cameraEnabled = true;
     videoJoinButton.classList.add("hidden"); videoJoinButton.disabled = false;
     videoLeaveButton.classList.remove("hidden"); videoMicButton.classList.remove("hidden"); videoCameraButton.classList.remove("hidden");
+    $("#video-switch-camera-button").classList.remove("hidden");
+    $("#video-switch-camera-button").textContent = "🔄 Rückkamera verwenden";
     videoMicButton.textContent = "🎙️ Mikrofon ausschalten";
     videoCameraButton.textContent = "📷 Kamera ausschalten";
     setVideoStatus("Du bist im SARYA-Videochat.");
@@ -350,6 +355,7 @@ async function leaveVideoRoom() {
   else {
     videoJoinButton.disabled = false; videoJoinButton.classList.remove("hidden");
     videoLeaveButton.classList.add("hidden"); videoMicButton.classList.add("hidden"); videoCameraButton.classList.add("hidden");
+    $("#video-switch-camera-button").classList.add("hidden");
   }
   videoGrid.replaceChildren(); videoTiles.clear();
 }
@@ -398,6 +404,45 @@ async function toggleVideoCamera() {
     setVideoStatus(`Kamera konnte nicht geändert werden: ${error.message}`);
   } finally {
     videoCameraButton.disabled = false;
+  }
+}
+
+
+async function switchVideoCamera() {
+  if (!livekitRoom || !cameraEnabled) {
+    setVideoStatus("Schalte zuerst die Kamera ein.");
+    return;
+  }
+
+  const publication = [...livekitRoom.localParticipant.trackPublications.values()]
+    .find((item) => item.kind === Track.Kind.Video);
+
+  if (!publication?.track) {
+    setVideoStatus("Der lokale Kamerastream ist nicht verfügbar.");
+    return;
+  }
+
+  const nextFacingMode = cameraFacingMode === "user" ? "environment" : "user";
+  const switchButton = $("#video-switch-camera-button");
+  if (switchButton) switchButton.disabled = true;
+
+  try {
+    await publication.track.restartTrack({ facingMode: nextFacingMode });
+    cameraFacingMode = nextFacingMode;
+
+    const label = cameraFacingMode === "user" ? "Frontkamera" : "Rückkamera";
+    setVideoStatus(`${label} ist aktiv.`);
+    if (switchButton) {
+      switchButton.textContent = cameraFacingMode === "user"
+        ? "🔄 Rückkamera verwenden"
+        : "🔄 Frontkamera verwenden";
+    }
+
+    attachVideo(publication.track, livekitRoom.localParticipant, true);
+  } catch (error) {
+    setVideoStatus(`Kamera konnte nicht gewechselt werden: ${error.message}`);
+  } finally {
+    if (switchButton) switchButton.disabled = false;
   }
 }
 
@@ -457,6 +502,7 @@ videoJoinButton.addEventListener("click", joinVideoRoom);
 videoLeaveButton.addEventListener("click", leaveVideoRoom);
 videoMicButton.addEventListener("click", toggleVideoMic);
 videoCameraButton.addEventListener("click", toggleVideoCamera);
+$("#video-switch-camera-button").addEventListener("click", switchVideoCamera);
 
 if (supabase) {
   const { data: { session } } = await supabase.auth.getSession();
