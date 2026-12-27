@@ -33,6 +33,8 @@ if (configured) supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
 else loginMessage.textContent = "Einrichtung fehlt noch: Bitte den Publishable Key in config.js eintragen.";
 
 function showLogin(message = "") {
+  stopLudoRefresh();
+  localStorage.removeItem("sarya_ludo_room_id");
   loginView.classList.remove("hidden");
   memberView.classList.add("hidden");
   chatView.classList.add("hidden");
@@ -115,6 +117,7 @@ function hideMemberSections() {
   $("#profile-view").classList.add("hidden");
 }
 function showProfile() {
+  stopLudoRefresh();
   hideMemberSections();
   $("#profile-view").classList.remove("hidden");
   $("#profile-name-input").value = currentProfile?.display_name || "";
@@ -131,11 +134,13 @@ function showAdminView() {
   loadMembers();
 }
 function showLounge() {
+  stopLudoRefresh();
   hideMemberSections();
   loungeCard.classList.remove("hidden");
   setActiveNav("home");
 }
 function showChat() {
+  stopLudoRefresh();
   hideMemberSections();
   chatView.classList.remove("hidden");
   setActiveNav("chat");
@@ -143,6 +148,7 @@ function showChat() {
   loadChatMessages();
 }
 function showVideo() {
+  stopLudoRefresh();
   hideMemberSections();
   videoView.classList.remove("hidden");
 }
@@ -1009,7 +1015,7 @@ function renderLudoTrack() {
   for (let c = 9; c <= 13; c++) lanes.set(`7-${c}`, "red");
   for (let r = 9; r <= 13; r++) lanes.set(`${r}-7`, "yellow");
   for (let c = 1; c <= 5; c++) lanes.set(`7-${c}`, "purple");
-  const safe = new Set(["2-7", "7-12", "12-7", "7-2", "6-1", "1-8", "8-13", "13-6"]);
+  const safe = new Set([0,8,13,21,26,34,39,47].map(index => LUDO_TRACK[index].join("-")));
   for (let r = 0; r < 15; r++) {
     for (let c = 0; c < 15; c++) {
       const inTrack = (r >= 6 && r <= 8) || (c >= 6 && c <= 8);
@@ -1026,13 +1032,170 @@ function renderLudoTrack() {
   }
   grid.dataset.ready = "1";
 }
+let currentLudoRoomId = null, currentLudoState = null, ludoRefreshTimer = null, ludoChannel = null;
+const LUDO_COLORS = ["green", "red", "purple", "yellow"];
+const LUDO_DICE = ["⚀", "⚁", "⚂", "⚃", "⚄", "⚅"];
+const LUDO_TRACK = [
+  [6,1],[6,2],[6,3],[6,4],[6,5],[5,6],[4,6],[3,6],[2,6],[1,6],[0,6],[0,7],[0,8],[1,8],[2,8],[3,8],[4,8],[5,8],
+  [6,9],[6,10],[6,11],[6,12],[6,13],[6,14],[7,14],[8,14],[8,13],[8,12],[8,11],[8,10],[8,9],[9,8],[10,8],[11,8],[12,8],[13,8],[14,8],[14,7],[14,6],[13,6],[12,6],[11,6],[10,6],[9,6],[8,5],[8,4],[8,3],[8,2],[8,1],[8,0],[7,0],[6,0]
+];
+const LUDO_HOME_LANES = {
+  green: [[7,1],[7,2],[7,3],[7,4],[7,5],[7,6]],
+  red: [[1,7],[2,7],[3,7],[4,7],[5,7],[6,7]],
+  yellow: [[7,13],[7,12],[7,11],[7,10],[7,9],[7,8]],
+  purple: [[13,7],[12,7],[11,7],[10,7],[9,7],[8,7]]
+};
+function setLudoStatus(message) { const el = $("#ludo-status"); if (el) el.textContent = message; }
 function showLudo() {
   hideMemberSections();
   renderLudoTrack();
   $("#ludo-view").classList.remove("hidden");
   setActiveNav("games");
+  if (!currentLudoRoomId) currentLudoRoomId = localStorage.getItem("sarya_ludo_room_id");
+  if (currentLudoRoomId) { watchLudoRoom(); refreshLudoState(); }
+}
+function stopLudoRefresh() {
+  if (ludoRefreshTimer) clearInterval(ludoRefreshTimer);
+  ludoRefreshTimer = null;
+  if (ludoChannel) { supabase?.removeChannel(ludoChannel); ludoChannel = null; }
+}
+function watchLudoRoom() {
+  stopLudoRefresh();
+  if (supabase && currentLudoRoomId) {
+    ludoChannel = supabase.channel(`sarya-ludo-${currentLudoRoomId}`)
+      .on("postgres_changes", { event: "*", schema: "public", table: "sarya_ludo_rooms", filter: `id=eq.${currentLudoRoomId}` }, () => refreshLudoState(true))
+      .on("postgres_changes", { event: "*", schema: "public", table: "sarya_ludo_players", filter: `room_id=eq.${currentLudoRoomId}` }, () => refreshLudoState(true))
+      .subscribe();
+  }
+  ludoRefreshTimer = setInterval(() => { if (currentLudoRoomId && !$("#ludo-view").classList.contains("hidden")) refreshLudoState(true); }, 3500);
+}
+function renderLudoPlayers(players) {
+  const count = players.length;
+  $("#ludo-player-count").textContent = `${count}/4`;
+  $("#ludo-round-count").textContent = `${count} / 4 Spieler`;
+  const list = $("#ludo-player-list"); list.replaceChildren();
+  for (const color of LUDO_COLORS) {
+    const player = players.find(p => p.color === color);
+    const row = document.createElement("div"); row.className = "ludo-player-slot";
+    const dot = document.createElement("span"); dot.className = `ludo-slot-color ${color}`;
+    const avatar = document.createElement("span"); avatar.className = "ludo-avatar";
+    setAvatarElement(avatar, player?.avatar_path || null, (player?.display_name || "+").slice(0,1).toUpperCase());
+    const name = document.createElement("span"); name.className = "ludo-player-name"; name.textContent = player ? `${player.display_name}${player.user_id === currentUserId ? " (Du)" : ""}` : `${({green:"Grün",red:"Rot",purple:"Lila",yellow:"Gelb"})[color]} · Freier Platz`;
+    row.append(dot, avatar, name); list.append(row);
+    const home = document.querySelector(`.ludo-home[data-color="${color}"]`);
+    if (home) {
+      const homeAvatar = home.querySelector(".ludo-home-avatar");
+      setAvatarElement(homeAvatar, player?.avatar_path || null, player ? (player.display_name.slice(0,1).toUpperCase()) : "+");
+      home.querySelector(".ludo-home-profile strong").textContent = player?.display_name || "Platz frei";
+      const pawns = [...home.querySelectorAll(".ludo-home-pawns i")];
+      pawns.forEach((pawn,i) => { pawn.style.opacity = !player || (player.pieces || [-1,-1,-1,-1])[i] === -1 ? "1" : ".18"; });
+    }
+  }
+}
+function renderLudoPieces(players) {
+  const grid = $("#ludo-track-grid");
+  grid.querySelectorAll(".ludo-piece-token").forEach(el => el.remove());
+  const offsets = {green:0,red:13,yellow:26,purple:39};
+  for (const player of players) {
+    (player.pieces || []).forEach((progress,index) => {
+      if (progress < 0 || progress >= 57) return;
+      const coord = progress <= 51 ? LUDO_TRACK[(offsets[player.color] + progress) % 52] : LUDO_HOME_LANES[player.color][progress - 52];
+      if (!coord) return;
+      const token = document.createElement("span"); token.className = `ludo-piece-token ${player.color}`;
+      token.textContent = String(index + 1); token.title = `${player.display_name} – Figur ${index + 1}`;
+      token.style.gridRow = String(coord[0] + 1); token.style.gridColumn = String(coord[1] + 1);
+      grid.append(token);
+    });
+  }
+}
+function renderLudoState(state) {
+  currentLudoState = state;
+  const players = state.players || [];
+  renderLudoPlayers(players); renderLudoPieces(players);
+  $("#ludo-room-tools").classList.remove("hidden");
+  $("#ludo-create-room").disabled = state.status !== "finished";
+  $("#ludo-create-room").textContent = state.status === "finished" ? "＋ Neue Runde erstellen" : "Spielraum erstellt";
+  $("#ludo-room-label").classList.add("hidden");
+  $("#ludo-room-input").classList.add("hidden");
+  $("#ludo-join-room").classList.add("hidden");
+  $("#ludo-room-id").textContent = state.id;
+  $("#ludo-room-input").value = state.id;
+  const isHost = state.host_id === currentUserId;
+  const currentPlayer = players.find(p => p.user_id === state.turn_player_id);
+  const myPlayer = players.find(p => p.user_id === currentUserId);
+  const active = state.status === "active";
+  $("#ludo-start-room").classList.toggle("hidden", !(isHost && state.status === "waiting"));
+  $("#ludo-start-room").disabled = players.length < 2;
+  $("#ludo-roll-button").disabled = !(active && state.turn_player_id === currentUserId && state.dice_value == null);
+  $("#ludo-roll-button").textContent = active && state.turn_player_id === currentUserId ? "Würfeln" : "Würfeln";
+  $("#ludo-dice-preview").textContent = state.dice_value ? LUDO_DICE[state.dice_value-1] : "⚄";
+  const moves = $("#ludo-legal-moves"); moves.replaceChildren();
+  if (state.dice_value && myPlayer && state.turn_player_id === currentUserId) {
+    const legal = myPlayer.pieces.map((pos,i) => ({pos,i})).filter(x => (x.pos === -1 && state.dice_value === 6) || (x.pos >= 0 && x.pos + state.dice_value <= 57));
+    if (legal.length) {
+      const label = document.createElement("span"); label.className = "ludo-move-label"; label.textContent = "Welche Figur möchtest du ziehen?"; moves.append(label);
+      legal.forEach(({i}) => { const b=document.createElement("button"); b.type="button"; b.className="ludo-move-button"; b.textContent=`Figur ${i+1} ziehen`; b.addEventListener("click",()=>moveLudoPiece(i+1)); moves.append(b); });
+    }
+  }
+  if (state.status === "waiting") setLudoStatus(isHost ? (players.length < 2 ? "Warte auf mindestens einen weiteren Spieler. Teile die Spielraum-ID mit deiner Crew." : "Mindestens zwei Spieler sind bereit. Du kannst die Runde starten.") : "Du bist beigetreten. Warte auf den Host.");
+  else if (state.status === "finished") setLudoStatus(`🏆 ${players.find(p=>p.user_id===state.winner_id)?.display_name || "Ein Spieler"} hat gewonnen!`);
+  else setLudoStatus(currentPlayer ? (state.turn_player_id === currentUserId ? "Du bist am Zug. Würfle!" : `${currentPlayer.display_name} ist am Zug.`) : "Spiel läuft.");
+}
+async function refreshLudoState(silent=false) {
+  if (!supabase || !currentLudoRoomId) return;
+  const {data,error}=await supabase.rpc("sarya_ludo_get_state",{p_room_id:currentLudoRoomId});
+  if (error) { if(!silent) setLudoStatus(`Spielstand konnte nicht geladen werden: ${error.message}`); return; }
+  renderLudoState(data);
+}
+async function createLudoRoom() {
+  const button=$("#ludo-create-room"); button.disabled=true; setLudoStatus("Spielraum wird erstellt …");
+  try { const {data,error}=await supabase.rpc("sarya_ludo_create_room"); if(error) throw error; currentLudoRoomId=data; localStorage.setItem("sarya_ludo_room_id", data); $("#ludo-room-label").classList.remove("hidden"); $("#ludo-room-input").classList.remove("hidden"); $("#ludo-join-room").classList.remove("hidden"); watchLudoRoom(); await refreshLudoState(); }
+  catch(error) { setLudoStatus(`Spielraum konnte nicht erstellt werden: ${error.message}`); }
+  finally { button.disabled = !!(currentLudoState && currentLudoState.status !== "finished"); }
+}
+async function joinLudoRoom() {
+  const id=$("#ludo-room-input").value.trim();
+  if(!id) { setLudoStatus("Bitte füge eine Spielraum-ID ein."); return; }
+  const button=$("#ludo-join-room"); button.disabled=true; setLudoStatus("Spielraum wird gesucht …");
+  try { const {data,error}=await supabase.rpc("sarya_ludo_join_room",{p_room_id:id}); if(error) throw error; currentLudoRoomId=id; localStorage.setItem("sarya_ludo_room_id", id); watchLudoRoom(); await refreshLudoState(); }
+  catch(error) { setLudoStatus(`Beitritt fehlgeschlagen: ${error.message}`); }
+  finally { button.disabled=false; }
+}
+async function startLudoRoom() {
+  if(!currentLudoRoomId) return;
+  const button=$("#ludo-start-room"); button.disabled=true;
+  try { const {error}=await supabase.rpc("sarya_ludo_start_room",{p_room_id:currentLudoRoomId}); if(error) throw error; await refreshLudoState(); }
+  catch(error) { setLudoStatus(`Spielstart fehlgeschlagen: ${error.message}`); }
+  finally { button.disabled=false; }
+}
+async function leaveLudoRoom() {
+  if(!currentLudoRoomId) return;
+  if(!confirm("Möchtest du den Ludo-Spielraum verlassen? Ein laufendes Spiel kann nicht verlassen werden.")) return;
+  try {
+    const {error}=await supabase.rpc("sarya_ludo_leave_room",{p_room_id:currentLudoRoomId});
+    if(error) throw error;
+    stopLudoRefresh(); currentLudoRoomId=null; currentLudoState=null; localStorage.removeItem("sarya_ludo_room_id");
+    $("#ludo-room-tools").classList.add("hidden");
+    $("#ludo-create-room").disabled=false; $("#ludo-create-room").textContent="＋ Spielraum erstellen";
+    $("#ludo-room-label").classList.remove("hidden"); $("#ludo-room-input").classList.remove("hidden"); $("#ludo-join-room").classList.remove("hidden");
+    $("#ludo-player-list").replaceChildren(); renderLudoPlayers([]); renderLudoPieces([]);
+    setLudoStatus("Du hast den Spielraum verlassen.");
+  } catch(error) { setLudoStatus(`Spielraum konnte nicht verlassen werden: ${error.message}`); }
+}
+async function rollLudoDice() {
+  if(!currentLudoRoomId) return;
+  const button=$("#ludo-roll-button"); button.disabled=true;
+  try { const {data,error}=await supabase.rpc("sarya_ludo_roll",{p_room_id:currentLudoRoomId}); if(error) throw error; await refreshLudoState(); if(data?.message) setLudoStatus(data.message); }
+  catch(error) { setLudoStatus(`Würfeln fehlgeschlagen: ${error.message}`); }
+  finally { if(!currentLudoState) button.disabled=false; }
+}
+async function moveLudoPiece(index) {
+  if(!currentLudoRoomId) return;
+  try { const {data,error}=await supabase.rpc("sarya_ludo_move",{p_room_id:currentLudoRoomId,p_piece_index:index}); if(error) throw error; await refreshLudoState(); if(data?.captured) setLudoStatus(`🎯 ${data.captured} gegnerische Figur(en) geschlagen!`); }
+  catch(error) { setLudoStatus(`Zug fehlgeschlagen: ${error.message}`); }
 }
 function showGame() {
+  stopLudoRefresh();
   hideMemberSections();
   gameView.classList.remove("hidden");
   setActiveNav("games");
@@ -1347,6 +1510,12 @@ $("#open-game-button").addEventListener("click", showLudo);
 $("#open-whoami-button").addEventListener("click", showGame);
 $("#back-from-ludo-button").addEventListener("click", showLounge);
 $("#ludo-open-whoami").addEventListener("click", showGame);
+$("#ludo-create-room").addEventListener("click", createLudoRoom);
+$("#ludo-join-room").addEventListener("click", joinLudoRoom);
+$("#ludo-start-room").addEventListener("click", startLudoRoom);
+$("#ludo-roll-button").addEventListener("click", rollLudoDice);
+$("#ludo-leave-room").addEventListener("click", leaveLudoRoom);
+$("#ludo-copy-room").addEventListener("click", async () => { if(!currentLudoRoomId)return; try { await navigator.clipboard.writeText(currentLudoRoomId); setLudoStatus("Spielraum-ID kopiert."); } catch (_) { setLudoStatus(`Spielraum-ID: ${currentLudoRoomId}`); } });
 $("#back-from-game-button").addEventListener("click", showLounge);
 $("#game-create-room").addEventListener("click", createGameRoom);
 $("#game-join-room").addEventListener("click", joinGameRoom);

@@ -233,3 +233,38 @@ body{padding-bottom:calc(88px + env(safe-area-inset-bottom))}
 
 /* Home shortcut for the existing Wer bin ich? game */
 .whoami-open-button{background:linear-gradient(110deg,#a87cff,#d2b8ff);color:#171020}
+
+/* SARYA Ludo functional controls and live piece markers */
+.ludo-room-label{display:block;margin:10px 0 5px;color:#d9c2ed;font-size:.7rem;font-weight:800}
+.ludo-room-input{width:100%;box-sizing:border-box;border:1px solid #9860b8;border-radius:15px;background:#170b24;color:#fff;padding:11px 12px;font:inherit;font-size:.78rem;outline:none}
+.ludo-room-input:focus{border-color:#c8ff78;box-shadow:0 0 0 2px #c8ff7833}
+.ludo-room-tools{display:grid;gap:7px;margin-top:12px;padding-top:10px;border-top:1px solid #70418b}
+.ludo-room-tools>span{font-size:.62rem;color:#cdb6dc}.ludo-room-tools>strong{font-size:.68rem;overflow-wrap:anywhere;color:#c8ff78}
+.ludo-room-tools .ludo-primary-button,.ludo-room-tools .ludo-secondary-button{padding:9px 11px;font-size:.75rem}
+.ludo-legal-moves{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:7px;margin-top:8px;min-height:0}
+.ludo-move-label{width:100%;text-align:center;color:#e8d8f4;font-size:.75rem;font-weight:800}
+.ludo-move-button{border:1px solid #c8ff78;border-radius:18px;padding:8px 13px;background:linear-gradient(110deg,#c8ff78,#83eb24);color:#171020;font-weight:900;font-size:.75rem;box-shadow:0 0 12px #a7ff4b55}
+.ludo-piece-token{z-index:5;align-self:center;justify-self:center;display:grid;place-items:center;width:75%;height:75%;border:1.5px solid #fff;border-radius:50%;font-size:clamp(6px,.9vw,11px);font-weight:1000;color:#fff;text-shadow:0 1px 3px #000;background:#ffffff55;box-shadow:0 0 8px currentColor;pointer-events:none}
+.ludo-piece-token.green{background:#70d92d;color:#fff}.ludo-piece-token.red{background:#e8325c;color:#fff}.ludo-piece-token.purple{background:#a84ce5;color:#fff}.ludo-piece-token.yellow{background:#e8b51d;color:#fff}
+.ludo-home-avatar{overflow:hidden}.ludo-home-avatar img{width:100%;height:100%;object-fit:cover;border-radius:50%}
+
+/* Keep room controls reachable in the fixed mobile Ludo screen */
+@supports selector(body:has(#ludo-view:not(.hidden))) {
+  body:has(#ludo-view:not(.hidden)) .ludo-side-column{display:grid!important;grid-template-columns:1fr;gap:5px;flex:0 0 auto;min-height:0}
+  body:has(#ludo-view:not(.hidden)) .ludo-players-panel,
+  body:has(#ludo-view:not(.hidden)) #ludo-open-whoami{display:none!important}
+  body:has(#ludo-view:not(.hidden)) .ludo-action-panel{display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:5px;padding:7px 9px;border-radius:15px}
+  body:has(#ludo-view:not(.hidden)) .ludo-action-panel>.ludo-kicker,
+  body:has(#ludo-view:not(.hidden)) .ludo-action-panel>h4{display:none}
+  body:has(#ludo-view:not(.hidden)) .ludo-action-panel>p{grid-column:1/-1;margin:0;font-size:.62rem!important}
+  body:has(#ludo-view:not(.hidden)) .ludo-action-panel .ludo-primary-button,
+  body:has(#ludo-view:not(.hidden)) .ludo-action-panel .ludo-secondary-button{padding:8px 9px;font-size:.68rem}
+  body:has(#ludo-view:not(.hidden)) .ludo-room-label{grid-column:1/-1;margin:2px 0 0}
+  body:has(#ludo-view:not(.hidden)) .ludo-room-input{grid-column:1/-1;padding:7px 9px;font-size:.7rem}
+  body:has(#ludo-view:not(.hidden)) .ludo-room-tools{grid-column:1/-1;grid-template-columns:1fr 1fr;gap:5px;margin:0;padding-top:5px}
+  body:has(#ludo-view:not(.hidden)) .ludo-room-tools>span,
+  body:has(#ludo-view:not(.hidden)) .ludo-room-tools>strong{grid-column:1/-1}
+  body:has(#ludo-view:not(.hidden)) .ludo-board-frame{width:min(100%,calc(100dvh - 355px))}
+  body:has(#ludo-view:not(.hidden)) .ludo-controls{margin-top:5px}
+  body:has(#ludo-view:not(.hidden)) .ludo-legal-moves{margin-top:4px}
+}
