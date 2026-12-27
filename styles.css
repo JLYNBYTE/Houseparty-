@@ -122,3 +122,7 @@ body{padding-bottom:calc(88px + env(safe-area-inset-bottom))}
 .profile-logout{width:100%;margin-top:18px}
 @media(min-width:761px){.bottom-nav{bottom:18px}}
 @media(max-width:420px){body{padding-bottom:calc(82px + env(safe-area-inset-bottom))}.bottom-nav{bottom:calc(7px + env(safe-area-inset-bottom));padding:6px;border-radius:17px}.nav-item{padding:6px 2px;font-size:.64rem}}
+
+/* Persistent active state for the selected bottom-navigation destination */
+.nav-item.active{color:#c8ff78;background:#3b2a4b;border:1px solid #a87cff;box-shadow:0 0 0 1px #a87cff55,inset 0 0 20px #a87cff24,0 0 16px #a87cff24}
+.nav-item.active .nav-icon{filter:drop-shadow(0 0 5px #c8ff78)}

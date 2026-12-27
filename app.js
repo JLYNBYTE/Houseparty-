@@ -45,7 +45,10 @@ function showLogin(message = "") {
   renderedMessageIds.clear();
   profileNameCache.clear();
 }
-function showMember() { loginView.classList.add("hidden"); memberView.classList.remove("hidden"); }
+function showMember() {
+  loginView.classList.add("hidden");
+  memberView.classList.remove("hidden");
+}
 function setActiveNav(name) {
   document.querySelectorAll(".nav-item").forEach((item) => {
     const active = item.dataset.nav === name;
@@ -54,33 +57,35 @@ function setActiveNav(name) {
     else item.removeAttribute("aria-current");
   });
 }
+function hideMemberSections() {
+  adminView.classList.add("hidden");
+  loungeCard.classList.add("hidden");
+  chatView.classList.add("hidden");
+  videoView.classList.add("hidden");
+  gameView.classList.add("hidden");
+  $("#profile-view").classList.add("hidden");
+}
 function showProfile() {
-  unmountGameMedia();
-  loungeCard.classList.add("hidden"); chatView.classList.add("hidden"); videoView.classList.add("hidden");
-  $("#game-view").classList.add("hidden"); $("#profile-view").classList.remove("hidden");
+  hideMemberSections();
+  $("#profile-view").classList.remove("hidden");
   $("#profile-display-name").textContent = currentProfile?.display_name || "Mitglied";
   $("#profile-member-status").textContent = statusLabel(currentProfile?.status);
   setActiveNav("profile");
 }
 function showLounge() {
-  chatView.classList.add("hidden");
-  videoView.classList.add("hidden");
-  $("#game-view").classList.add("hidden");
+  hideMemberSections();
+  if (currentProfile?.role === "admin") adminView.classList.remove("hidden");
   loungeCard.classList.remove("hidden");
   setActiveNav("home");
 }
 function showChat() {
-  loungeCard.classList.add("hidden");
-  videoView.classList.add("hidden");
-  $("#game-view").classList.add("hidden");
+  hideMemberSections();
   chatView.classList.remove("hidden");
   setActiveNav("chat");
   loadChatMessages();
 }
 function showVideo() {
-  loungeCard.classList.add("hidden");
-  chatView.classList.add("hidden");
-  $("#game-view").classList.add("hidden");
+  hideMemberSections();
   videoView.classList.remove("hidden");
 }
 function statusLabel(status) {
@@ -455,9 +460,9 @@ const gameWordBank = {
 };
 function setGameStatus(message) { if (gameStatus) gameStatus.textContent = message; }
 function showGame() {
-  $("#profile-view").classList.add("hidden");
-  loungeCard.classList.add("hidden"); chatView.classList.add("hidden"); videoView.classList.add("hidden");
+  hideMemberSections();
   gameView.classList.remove("hidden");
+  setActiveNav("games");
   if (currentGameRoomId) refreshGameState();
 }
 function stopGameRefresh() {
