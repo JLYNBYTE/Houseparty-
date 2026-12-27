@@ -157,3 +157,11 @@ body{padding-bottom:calc(88px + env(safe-area-inset-bottom))}
 .message-tab .unread-badge{margin-left:4px}
 .nav-item{position:relative}
 .nav-unread-badge{position:absolute;top:1px;right:calc(50% - 27px);min-width:17px;height:17px;padding:0 5px;border:1px solid #171020;font-size:.62rem}
+
+/* SARYA invite-only registration */
+.signup-panel,.invite-admin-panel{margin-top:20px;padding:16px;border:1px solid #594766;border-radius:15px;background:#211a2b}
+.signup-panel h3,.invite-admin-panel h3{margin:0 0 8px;font-size:1.05rem}
+.signup-panel button.secondary{width:100%}
+#show-signup-button{width:100%;margin-top:12px}
+.invite-admin-panel button{margin-top:8px}
+#invite-code-output{overflow-wrap:anywhere;color:#c8ff78}

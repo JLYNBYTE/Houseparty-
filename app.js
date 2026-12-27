@@ -5,6 +5,7 @@ import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from "./config.js";
 const $ = (s) => document.querySelector(s);
 const loginView = $("#login-view"), memberView = $("#member-view");
 const loginForm = $("#login-form"), loginButton = $("#login-button");
+const signupForm = $("#signup-form"), signupButton = $("#signup-button");
 const loginMessage = $("#login-message"), memberMessage = $("#member-message");
 const welcomeTitle = $("#welcome-title"), memberStatus = $("#member-status");
 const loungeCard = $("#lounge-card"), onlineMembers = $("#online-members");
@@ -51,6 +52,51 @@ function showMember() {
   memberView.classList.remove("hidden");
 }
 function setActiveNav(name) {
+const showSignupButton = $("#show-signup-button");
+const backToLoginButton = $("#back-to-login-button");
+showSignupButton.addEventListener("click", () => {
+  $("#login-form").classList.add("hidden");
+  $("#signup-panel").classList.remove("hidden");
+  loginMessage.textContent = "";
+});
+backToLoginButton.addEventListener("click", () => {
+  $("#signup-panel").classList.add("hidden");
+  $("#login-form").classList.remove("hidden");
+  $("#signup-message").textContent = "";
+});
+signupForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  if (!supabase) { $("#signup-message").textContent = "Die Datenbankverbindung ist nicht eingerichtet."; return; }
+  const displayName = $("#signup-display-name").value.trim();
+  const email = $("#signup-email").value.trim();
+  const password = $("#signup-password").value;
+  const inviteCode = $("#signup-invite-code").value.trim().toUpperCase();
+  const status = $("#signup-message");
+  if (displayName.length < 2 || displayName.length > 40) { status.textContent = "Der Anzeigename muss zwischen 2 und 40 Zeichen lang sein."; return; }
+  if (password.length < 8) { status.textContent = "Das Passwort muss mindestens 8 Zeichen lang sein."; return; }
+  signupButton.disabled = true; signupButton.textContent = "Registrierung läuft …"; status.textContent = "";
+  try {
+    const { data, error } = await supabase.auth.signUp({
+      email, password,
+      options: { data: { display_name: displayName, invite_code: inviteCode } }
+    });
+    if (error) throw error;
+    if (data.session) {
+      status.textContent = "Konto erstellt. Bitte bestätige deine E-Mail-Adresse und melde dich anschließend an.";
+    } else {
+      status.textContent = "Registrierung gestartet. Bitte bestätige den Link in deiner E-Mail. Danach kannst du dich anmelden; deine Freigabe steht noch aus.";
+    }
+    signupForm.reset();
+  } catch (error) {
+    const msg = String(error?.message || "");
+    status.textContent = /invite|einladung|code/i.test(msg)
+      ? "Der Einladungscode ist ungültig oder wurde bereits verwendet."
+      : `Registrierung fehlgeschlagen: ${msg || "Bitte Eingaben prüfen."}`;
+  } finally {
+    signupButton.disabled = false; signupButton.textContent = "Konto erstellen";
+  }
+});
+
 document.querySelectorAll(".nav-item").forEach((item) => {
     const active = item.dataset.nav === name;
     item.classList.toggle("active", active);
@@ -1057,6 +1103,51 @@ loginForm.addEventListener("submit", async (event) => {
   if (error) { loginMessage.textContent = "Anmeldung fehlgeschlagen. Bitte E-Mail und Passwort prüfen."; return; }
   await renderSession(data.session);
 });
+const showSignupButton = $("#show-signup-button");
+const backToLoginButton = $("#back-to-login-button");
+showSignupButton.addEventListener("click", () => {
+  $("#login-form").classList.add("hidden");
+  $("#signup-panel").classList.remove("hidden");
+  loginMessage.textContent = "";
+});
+backToLoginButton.addEventListener("click", () => {
+  $("#signup-panel").classList.add("hidden");
+  $("#login-form").classList.remove("hidden");
+  $("#signup-message").textContent = "";
+});
+signupForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  if (!supabase) { $("#signup-message").textContent = "Die Datenbankverbindung ist nicht eingerichtet."; return; }
+  const displayName = $("#signup-display-name").value.trim();
+  const email = $("#signup-email").value.trim();
+  const password = $("#signup-password").value;
+  const inviteCode = $("#signup-invite-code").value.trim().toUpperCase();
+  const status = $("#signup-message");
+  if (displayName.length < 2 || displayName.length > 40) { status.textContent = "Der Anzeigename muss zwischen 2 und 40 Zeichen lang sein."; return; }
+  if (password.length < 8) { status.textContent = "Das Passwort muss mindestens 8 Zeichen lang sein."; return; }
+  signupButton.disabled = true; signupButton.textContent = "Registrierung läuft …"; status.textContent = "";
+  try {
+    const { data, error } = await supabase.auth.signUp({
+      email, password,
+      options: { data: { display_name: displayName, invite_code: inviteCode } }
+    });
+    if (error) throw error;
+    if (data.session) {
+      status.textContent = "Konto erstellt. Bitte bestätige deine E-Mail-Adresse und melde dich anschließend an.";
+    } else {
+      status.textContent = "Registrierung gestartet. Bitte bestätige den Link in deiner E-Mail. Danach kannst du dich anmelden; deine Freigabe steht noch aus.";
+    }
+    signupForm.reset();
+  } catch (error) {
+    const msg = String(error?.message || "");
+    status.textContent = /invite|einladung|code/i.test(msg)
+      ? "Der Einladungscode ist ungültig oder wurde bereits verwendet."
+      : `Registrierung fehlgeschlagen: ${msg || "Bitte Eingaben prüfen."}`;
+  } finally {
+    signupButton.disabled = false; signupButton.textContent = "Konto erstellen";
+  }
+});
+
 document.querySelectorAll(".nav-item").forEach((item) => {
   item.addEventListener("click", () => {
     const destination = item.dataset.nav;
@@ -1070,6 +1161,16 @@ $("#logout-button").addEventListener("click", async () => {
   await leaveVideoRoom(); await stopLoungePresence();
   if (supabase) await supabase.auth.signOut();
   showLogin("Du wurdest abgemeldet.");
+});
+$("#create-invite-button").addEventListener("click", async () => {
+  const button = $("#create-invite-button"), output = $("#invite-code-output");
+  if (!supabase || currentProfile?.role !== "admin" || currentProfile?.status !== "approved") return;
+  button.disabled = true; output.textContent = "Einladungscode wird erstellt …";
+  const { data, error } = await supabase.rpc("sarya_admin_create_invite_code");
+  button.disabled = false;
+  if (error || !data) { output.textContent = `Code konnte nicht erstellt werden: ${error?.message || "Unbekannter Fehler"}`; return; }
+  output.textContent = `Neuer einmaliger Einladungscode: ${data}`;
+  try { await navigator.clipboard.writeText(data); output.textContent += " · In Zwischenablage kopiert"; } catch (_) {}
 });
 $("#refresh-members").addEventListener("click", loadMembers);
 $("#open-admin-button").addEventListener("click", showAdminView);

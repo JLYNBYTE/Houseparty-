@@ -23,6 +23,20 @@
         <label for="password">Passwort</label><input id="password" type="password" autocomplete="current-password" required placeholder="Dein Passwort">
         <button id="login-button" type="submit">Zur Party</button>
       </form>
+      <button id="show-signup-button" class="secondary" type="button">Neu bei SARYA? Registrieren</button>
+      <section id="signup-panel" class="signup-panel hidden">
+        <h3>Deinen Platz sichern</h3>
+        <p class="muted">Du benötigst einen persönlichen Einladungscode. Nach der E-Mail-Bestätigung muss dein Zugang noch vom Admin freigegeben werden.</p>
+        <form id="signup-form">
+          <label for="signup-display-name">Dein Anzeigename</label><input id="signup-display-name" type="text" minlength="2" maxlength="40" autocomplete="nickname" required placeholder="Wie sollen wir dich nennen?">
+          <label for="signup-email">E-Mail-Adresse</label><input id="signup-email" type="email" autocomplete="email" required placeholder="name@beispiel.de">
+          <label for="signup-password">Passwort (mindestens 8 Zeichen)</label><input id="signup-password" type="password" minlength="8" autocomplete="new-password" required placeholder="Passwort festlegen">
+          <label for="signup-invite-code">Einladungscode</label><input id="signup-invite-code" type="text" autocomplete="off" autocapitalize="characters" required placeholder="Dein persönlicher Code">
+          <button id="signup-button" type="submit">Konto erstellen</button>
+        </form>
+        <button id="back-to-login-button" class="secondary" type="button">Zurück zur Anmeldung</button>
+        <p id="signup-message" class="message" role="status" aria-live="polite"></p>
+      </section>
       <p id="login-message" class="message" role="status"></p>
     </section>
     <section id="member-view" class="panel hidden">
@@ -33,6 +47,12 @@
           <div class="stat-card"><strong id="approved-count">–</strong><span>Freigeschaltet</span></div>
           <div class="stat-card"><strong id="free-count">–</strong><span>Freie Plätze</span></div>
           <div class="stat-card"><strong id="pending-count">–</strong><span>Ausstehend</span></div>
+        </div>
+        <div class="invite-admin-panel">
+          <h3>Einladungen</h3>
+          <p class="muted">Erstelle einen einmalig verwendbaren Code für ein neues Mitglied.</p>
+          <button id="create-invite-button" class="secondary" type="button">＋ Einladungscode erstellen</button>
+          <p id="invite-code-output" class="message" role="status" aria-live="polite"></p>
         </div>
         <div class="members-heading"><h3>Mitglieder</h3><button id="refresh-members" class="small-button secondary" type="button">Aktualisieren</button></div>
         <p id="admin-message" class="message" role="status"></p><div id="members-list" class="members-list" aria-live="polite"><p class="muted">Mitglieder werden geladen …</p></div>

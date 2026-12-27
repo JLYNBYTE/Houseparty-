@@ -1,4 +1,4 @@
-const CACHE_NAME = "sarya-house-party-shell-v3";
+const CACHE_NAME = "sarya-house-party-shell-v4";
 
 const ASSETS = [
   "./",
