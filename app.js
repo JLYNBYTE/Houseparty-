@@ -355,13 +355,34 @@ function renderMemberSearch() {
   if (!matches.length) { const p = document.createElement("p"); p.className = "muted"; p.textContent = term ? "Kein freigeschaltetes Mitglied gefunden." : "Keine weiteren freigeschalteten Mitglieder."; box.append(p); return; }
   for (const person of matches) box.append(makePrivatePersonButton(person, "Neue private Nachricht starten"));
 }
-function makePrivatePersonButton(person, subtitle, unread = 0, conversationId = null) {
+function privateInitials(displayName) {
+  const parts = (displayName || "Mitglied").trim().split(/\s+/).filter(Boolean);
+  return (parts.length > 1 ? parts[0][0] + parts[parts.length - 1][0] : (parts[0]?.[0] || "M"))
+    .toLocaleUpperCase("de");
+}
+function privateActivityLabel(value) {
+  if (!value) return "";
+  const date = new Date(value), now = new Date();
+  if (Number.isNaN(date.getTime())) return "";
+  const sameDay = date.toDateString() === now.toDateString();
+  const yesterday = new Date(now); yesterday.setDate(now.getDate() - 1);
+  if (sameDay) return timeLabel(value);
+  if (date.toDateString() === yesterday.toDateString()) return `Gestern · ${timeLabel(value)}`;
+  return `${date.toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit" })} · ${timeLabel(value)}`;
+}
+function makePrivatePersonButton(person, subtitle, unread = 0, conversationId = null, lastActivity = null) {
   const button = document.createElement("button"); button.type = "button"; button.className = "private-person";
-  const avatar = document.createElement("span"); avatar.className = "private-avatar"; avatar.textContent = (person.display_name || "?").trim().charAt(0).toLocaleUpperCase("de");
+  const avatar = document.createElement("span"); avatar.className = "private-avatar"; avatar.textContent = privateInitials(person.display_name);
   const copy = document.createElement("span"); copy.className = "private-person-copy";
+  const heading = document.createElement("span"); heading.className = "private-person-heading";
   const name = document.createElement("strong"); name.textContent = person.display_name || "Mitglied";
-  const detail = document.createElement("span"); detail.textContent = subtitle;
-  copy.append(name, detail); button.append(avatar, copy);
+  heading.append(name);
+  if (lastActivity) {
+    const activity = document.createElement("time"); activity.className = "private-activity";
+    activity.dateTime = lastActivity; activity.textContent = privateActivityLabel(lastActivity); heading.append(activity);
+  }
+  const detail = document.createElement("span"); detail.className = "private-preview"; detail.textContent = subtitle;
+  copy.append(heading, detail); button.append(avatar, copy);
   if (unread > 0) { const badge = document.createElement("span"); badge.className = "private-unread"; badge.textContent = unread > 99 ? "99+" : String(unread); button.append(badge); }
   button.addEventListener("click", () => openPrivateConversation(person, conversationId));
   return button;
@@ -421,13 +442,22 @@ async function loadPrivateInbox() {
     if (message.sender_id !== currentUserId && (!readAt || new Date(message.created_at) > new Date(readAt)))
       unread.set(message.conversation_id, (unread.get(message.conversation_id) || 0) + 1);
   }
-  for (const conversation of privateConversations) {
+  const inboxRows = privateConversations.map(conversation => {
     const partnerId = conversation.participant_a === currentUserId ? conversation.participant_b : conversation.participant_a;
     const person = approvedMembers.find(p => p.id === partnerId);
-    if (!person) continue;
     const last = latest.get(conversation.id);
-    const subtitle = last ? `${last.sender_id === currentUserId ? "Du: " : ""}${last.body.slice(0, 65)} · ${timeLabel(last.created_at)}` : "Noch keine Nachrichten";
-    const button = makePrivatePersonButton(person, subtitle, unread.get(conversation.id) || 0, conversation.id);
+    return { conversation, person, last };
+  }).filter(row => row.person).sort((a, b) => {
+    const aTime = new Date(a.last?.created_at || a.conversation.created_at).getTime();
+    const bTime = new Date(b.last?.created_at || b.conversation.created_at).getTime();
+    return bTime - aTime;
+  });
+  for (const { conversation, person, last } of inboxRows) {
+    const subtitle = last
+      ? `${last.sender_id === currentUserId ? "Du: " : ""}${last.body.slice(0, 90)}${last.body.length > 90 ? "…" : ""}`
+      : "Noch keine Nachrichten";
+    const button = makePrivatePersonButton(person, subtitle, unread.get(conversation.id) || 0,
+      conversation.id, last?.created_at || conversation.created_at);
     list.append(button);
   }
   status.textContent = "";
