@@ -27,7 +27,7 @@ let supabase = null, currentProfile = null, currentUserId = null;
 let loadingSession = false, loungeChannel = null, livekitRoom = null;
 let micEnabled = true, cameraEnabled = true;
 let cameraFacingMode = "user";
-const renderedMessageIds = new Set(), profileNameCache = new Map(), profileAvatarCache = new Map(), videoTiles = new Map();
+const renderedMessageIds = new Set(), profileNameCache = new Map(), videoTiles = new Map();
 
 if (configured) supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
 else loginMessage.textContent = "Einrichtung fehlt noch: Bitte den Publishable Key in config.js eintragen.";
@@ -42,7 +42,6 @@ function showLogin(message = "") {
   $("#bottom-nav")?.classList.add("hidden");
   loginMessage.textContent = message;
   currentProfile = null;
-  profileNameCache.clear(); profileAvatarCache.clear();
   currentUserId = null;
   renderedMessageIds.clear();
   profileNameCache.clear();
@@ -111,99 +110,14 @@ function hideMemberSections() {
   chatView.classList.add("hidden");
   videoView.classList.add("hidden");
   gameView.classList.add("hidden");
+  $("#ludo-view")?.classList.add("hidden");
   $("#profile-view").classList.add("hidden");
 }
-function renderProfileAvatar(path) {
-  const image = $("#profile-avatar-preview");
-  const placeholder = $("#profile-avatar-placeholder");
-  if (!image || !placeholder) return;
-  if (!path || !supabase) {
-    image.removeAttribute("src");
-    image.classList.add("hidden");
-    placeholder.classList.remove("hidden");
-    return;
-  }
-  const { data } = supabase.storage.from("profile-avatars").getPublicUrl(path);
-  image.src = `${data.publicUrl}${data.publicUrl.includes("?") ? "&" : "?"}v=${Date.now()}`;
-  image.classList.remove("hidden");
-  placeholder.classList.add("hidden");
-  image.onerror = () => {
-    image.removeAttribute("src");
-    image.classList.add("hidden");
-    placeholder.classList.remove("hidden");
-  };
-}
-
-async function saveProfileChanges() {
-  const button = $("#save-profile-button");
-  const status = $("#profile-edit-status");
-  const nameInput = $("#profile-name-input");
-  const avatarInput = $("#profile-avatar-input");
-  const displayName = nameInput.value.trim();
-  const file = avatarInput.files?.[0] || null;
-
-  if (!supabase || !currentUserId || !currentProfile) {
-    status.textContent = "Du bist nicht angemeldet.";
-    return;
-  }
-  if (displayName.length < 2 || displayName.length > 40) {
-    status.textContent = "Der Anzeigename muss zwischen 2 und 40 Zeichen lang sein.";
-    return;
-  }
-  if (file && !["image/jpeg", "image/png", "image/webp", "image/gif"].includes(file.type)) {
-    status.textContent = "Bitte wähle eine JPG-, PNG-, WEBP- oder GIF-Datei aus.";
-    return;
-  }
-  if (file && file.size > 5 * 1024 * 1024) {
-    status.textContent = "Das Profilbild darf maximal 5 MB groß sein.";
-    return;
-  }
-
-  button.disabled = true;
-  status.textContent = "Profil wird gespeichert …";
-  let newAvatarPath = currentProfile.avatar_path || null;
-  try {
-    if (file) {
-      const extension = ({ "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/gif": "gif" })[file.type];
-      const path = `${currentUserId}/avatar.${extension}`;
-      const { error: uploadError } = await supabase.storage
-        .from("profile-avatars")
-        .upload(path, file, { upsert: true, contentType: file.type, cacheControl: "3600" });
-      if (uploadError) throw uploadError;
-      newAvatarPath = path;
-    }
-
-    const { data, error } = await supabase.from("profiles")
-      .update({ display_name: displayName, avatar_path: newAvatarPath })
-      .eq("id", currentUserId)
-      .select("display_name, role, status, avatar_path")
-      .single();
-    if (error) throw error;
-
-    currentProfile = data;
-    welcomeTitle.textContent = `Hallo, ${data.display_name}`;
-    profileNameCache.set(currentUserId, data.display_name);
-    profileAvatarCache.set(currentUserId, data.avatar_path || null);
-    if (loungeChannel) {
-      await loungeChannel.track({ user_id: currentUserId, display_name: data.display_name || "Mitglied", avatar_path: data.avatar_path || null, online_at: new Date().toISOString() });
-    }
-    renderProfileAvatar(data.avatar_path);
-    avatarInput.value = "";
-    status.textContent = "Dein Profil wurde gespeichert.";
-  } catch (error) {
-    console.error("SARYA profile update failed:", error);
-    status.textContent = `Speichern fehlgeschlagen: ${error?.message || "Bitte erneut versuchen."}`;
-  } finally {
-    button.disabled = false;
-  }
-}
-
 function showProfile() {
   hideMemberSections();
   $("#profile-view").classList.remove("hidden");
-  $("#profile-name-input").value = currentProfile?.display_name || "";
+  $("#profile-display-name").textContent = currentProfile?.display_name || "Mitglied";
   $("#profile-member-status").textContent = statusLabel(currentProfile?.status);
-  renderProfileAvatar(currentProfile?.avatar_path || null);
   $("#open-admin-button").classList.toggle("hidden", currentProfile?.role !== "admin" || currentProfile?.status !== "approved");
   setActiveNav("profile");
 }
@@ -243,38 +157,13 @@ function timeLabel(value) {
   return Number.isNaN(date.getTime()) ? "" : date.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
 }
 
-function avatarPublicUrl(path) {
-  if (!path || !supabase) return "";
-  const { data } = supabase.storage.from("profile-avatars").getPublicUrl(path);
-  return data?.publicUrl || "";
-}
-function setAvatarElement(element, path, initials) {
-  const url = avatarPublicUrl(path);
-  element.replaceChildren();
-  if (url) {
-    const img = document.createElement("img");
-    img.src = url; img.alt = "Profilbild"; img.loading = "lazy";
-    img.onerror = () => { element.replaceChildren(document.createTextNode(initials || "M")); };
-    element.append(img);
-  } else element.textContent = initials || "M";
-}
-async function getSenderProfile(userId) {
-  if (userId === currentUserId && currentProfile) return currentProfile;
-  if (profileNameCache.has(userId)) return { display_name: profileNameCache.get(userId), avatar_path: profileAvatarCache.get(userId) || null };
-  const { data, error } = await supabase.from("profiles").select("display_name, avatar_path").eq("id", userId).maybeSingle();
-  const profile = !error && data ? data : { display_name: "Mitglied", avatar_path: null };
-  profileNameCache.set(userId, profile.display_name || "Mitglied");
-  profileAvatarCache.set(userId, profile.avatar_path || null);
-  return profile;
-}
-
 function renderOnlineMembers() {
   if (!onlineMembers || !loungeChannel) return;
   const byUser = new Map();
   for (const [key, entries] of Object.entries(loungeChannel.presenceState())) {
     if (!Array.isArray(entries) || !entries.length) continue;
     const entry = entries[entries.length - 1], id = entry.user_id || key;
-    if (id && !byUser.has(id)) byUser.set(id, { id, display_name: entry.display_name || "Mitglied", avatar_path: entry.avatar_path || null });
+    if (id && !byUser.has(id)) byUser.set(id, { id, display_name: entry.display_name || "Mitglied" });
   }
   const people = [...byUser.values()].sort((a, b) => {
     if (a.id === currentUserId) return -1;
@@ -293,7 +182,7 @@ function renderOnlineMembers() {
   for (const person of people) {
     const item = document.createElement("div"), avatar = document.createElement("span");
     item.className = "online-member"; avatar.className = "online-avatar";
-    setAvatarElement(avatar, person.avatar_path, (person.display_name.trim()[0] || "?").toLocaleUpperCase("de"));
+    avatar.textContent = (person.display_name.trim()[0] || "?").toLocaleUpperCase("de");
     const details = document.createElement("div"), name = document.createElement("strong");
     details.className = "online-details";
     name.textContent = person.display_name + (person.id === currentUserId ? " (Du)" : "");
@@ -318,16 +207,12 @@ async function stopLoungePresence() {
   chatMessages?.replaceChildren();
   renderedMessageIds.clear();
 }
-function renderChatMessage(message, senderName, avatarPath = null) {
+function renderChatMessage(message, senderName) {
   if (!chatMessages || renderedMessageIds.has(String(message.id))) return;
   renderedMessageIds.add(String(message.id));
   const row = document.createElement("article"), bubble = document.createElement("div");
   row.className = message.sender_id === currentUserId ? "chat-message own" : "chat-message";
   bubble.className = "chat-bubble";
-  const avatar = document.createElement("span"); avatar.className = "chat-message-avatar";
-  setAvatarElement(avatar, avatarPath, privateInitials(senderName));
-  const content = document.createElement("div"); content.className = "chat-message-content";
-
   const sender = document.createElement("strong");
   sender.className = "chat-sender";
   sender.textContent = message.sender_id === currentUserId ? `${senderName} (Du)` : senderName;
@@ -335,14 +220,19 @@ function renderChatMessage(message, senderName, avatarPath = null) {
   body.className = "chat-body"; body.textContent = message.body;
   const time = document.createElement("time");
   time.className = "chat-time"; time.dateTime = message.created_at; time.textContent = timeLabel(message.created_at);
-  bubble.append(sender, body, time); content.append(bubble); row.append(avatar, content); chatMessages.append(row);
+  bubble.append(sender, body, time); row.append(bubble); chatMessages.append(row);
   chatMessages.scrollTop = chatMessages.scrollHeight;
 }
-async function getSenderName(userId) { return (await getSenderProfile(userId)).display_name || "Mitglied"; }
+async function getSenderName(userId) {
+  if (profileNameCache.has(userId)) return profileNameCache.get(userId);
+  if (userId === currentUserId && currentProfile?.display_name) return currentProfile.display_name;
+  const { data, error } = await supabase.from("profiles").select("display_name").eq("id", userId).maybeSingle();
+  const name = !error && data?.display_name ? data.display_name : "Mitglied";
+  profileNameCache.set(userId, name); return name;
+}
 async function displayIncomingMessage(message) {
   if (!message || renderedMessageIds.has(String(message.id))) return;
-  const profile = await getSenderProfile(message.sender_id);
-  renderChatMessage(message, profile.display_name, profile.avatar_path);
+  renderChatMessage(message, await getSenderName(message.sender_id));
 }
 async function loadChatMessages() {
   if (!supabase || !currentUserId || !chatMessages) return;
@@ -354,10 +244,10 @@ async function loadChatMessages() {
   const messages = (data || []).slice().reverse();
   const senderIds = [...new Set(messages.map((m) => m.sender_id))];
   if (senderIds.length) {
-    const { data: profiles } = await supabase.from("profiles") .select("id, display_name, avatar_path").in("id", senderIds);
-    for (const profile of profiles || []) { profileNameCache.set(profile.id, profile.display_name || "Mitglied"); profileAvatarCache.set(profile.id, profile.avatar_path || null); }
+    const { data: profiles } = await supabase.from("profiles").select("id, display_name").in("id", senderIds);
+    for (const profile of profiles || []) profileNameCache.set(profile.id, profile.display_name || "Mitglied");
   }
-  for (const message of messages) renderChatMessage(message, profileNameCache.get(message.sender_id) || "Mitglied", profileAvatarCache.get(message.sender_id) || null);
+  for (const message of messages) renderChatMessage(message, profileNameCache.get(message.sender_id) || "Mitglied");
   chatMessageStatus.textContent = messages.length ? "Die letzten 100 Nachrichten werden angezeigt." : "Noch keine Nachrichten. Schreibe die erste Nachricht!";
   if (!$("#group-chat-panel").classList.contains("hidden")) await markGroupChatRead();
   else await refreshUnreadCounters();
@@ -481,7 +371,7 @@ function setMessageMode(mode) {
   $("#private-chat-panel").classList.toggle("hidden", group);
   if (!group) loadPrivateInbox();
 }
-function renderPrivateMessage(message, senderName, avatarPath = null) {
+function renderPrivateMessage(message, senderName) {
   if (!message || privateRenderedIds.has(String(message.id))) return;
   privateRenderedIds.add(String(message.id));
   const row = document.createElement("article"), bubble = document.createElement("div");
@@ -494,13 +384,13 @@ function renderPrivateMessage(message, senderName, avatarPath = null) {
   body.className = "chat-body"; body.textContent = message.body;
   const time = document.createElement("time");
   time.className = "chat-time"; time.dateTime = message.created_at; time.textContent = timeLabel(message.created_at);
-  bubble.append(sender, body, time); content.append(bubble); row.append(avatar, content); $("#private-messages").append(row);
+  bubble.append(sender, body, time); row.append(bubble); $("#private-messages").append(row);
   $("#private-messages").scrollTop = $("#private-messages").scrollHeight;
 }
 async function loadApprovedMembers() {
   const box = $("#member-search-results");
   const { data, error } = await supabase.from("profiles")
-    .select("id, display_name, avatar_path").eq("status", "approved").order("display_name");
+    .select("id, display_name").eq("status", "approved").order("display_name");
   if (error) { box.innerHTML = ""; const p = document.createElement("p"); p.className = "muted"; p.textContent = `Mitglieder konnten nicht geladen werden: ${error.message}`; box.append(p); return; }
   approvedMembers = (data || []).filter(p => p.id !== currentUserId);
   renderMemberSearch();
@@ -529,7 +419,7 @@ function privateActivityLabel(value) {
 }
 function makePrivatePersonButton(person, subtitle, unread = 0, conversationId = null, lastActivity = null) {
   const button = document.createElement("button"); button.type = "button"; button.className = "private-person";
-  const avatar = document.createElement("span"); avatar.className = "private-avatar"; setAvatarElement(avatar, person.avatar_path, privateInitials(person.display_name));
+  const avatar = document.createElement("span"); avatar.className = "private-avatar"; avatar.textContent = privateInitials(person.display_name);
   const copy = document.createElement("span"); copy.className = "private-person-copy";
   const heading = document.createElement("span"); heading.className = "private-person-heading";
   const name = document.createElement("strong"); name.textContent = person.display_name || "Mitglied";
@@ -640,16 +530,14 @@ async function openPrivateConversation(person, knownId = null) {
       .order("created_at", { ascending: true }).limit(300);
     if (error) throw error;
     for (const message of data || []) renderPrivateMessage(message,
-      message.sender_id === currentUserId ? currentProfile.display_name : person.display_name,
-      message.sender_id === currentUserId ? currentProfile.avatar_path : person.avatar_path);
+      message.sender_id === currentUserId ? currentProfile.display_name : person.display_name);
     await markPrivateConversationRead(conversation.id);
     await stopPrivateRealtime();
     const channel = supabase.channel(`sarya-private-${conversation.id}`);
     privateRealtimeChannel = channel;
     channel.on("postgres_changes", { event: "INSERT", schema: "public", table: "private_messages", filter: `conversation_id=eq.${conversation.id}` }, async payload => {
       if (privateRealtimeChannel !== channel || !payload.new) return;
-      renderPrivateMessage(payload.new, payload.new.sender_id === currentUserId ? currentProfile.display_name : person.display_name,
-        payload.new.sender_id === currentUserId ? currentProfile.avatar_path : person.avatar_path);
+      renderPrivateMessage(payload.new, payload.new.sender_id === currentUserId ? currentProfile.display_name : person.display_name);
       if (payload.new.sender_id !== currentUserId) await markPrivateConversationRead(conversation.id);
     });
     channel.subscribe((state) => {
@@ -714,7 +602,7 @@ async function sendPrivateMessage(event) {
     }
 
     input.value = "";
-    renderPrivateMessage(data, currentProfile?.display_name || "Du", currentProfile?.avatar_path || null);
+    renderPrivateMessage(data, currentProfile?.display_name || "Du");
     await markPrivateConversationRead(activePrivateConversationId);
     status.textContent = "Nachricht gesendet.";
     input.focus();
@@ -738,7 +626,6 @@ async function startLoungePresence(session, profile) {
   if (!supabase || !session?.user?.id || profile?.status !== "approved") return;
   currentUserId = session.user.id;
   profileNameCache.set(currentUserId, profile.display_name || "Mitglied");
-  profileAvatarCache.set(currentUserId, profile.avatar_path || null);
   loungeConnection.textContent = "Verbinde …";
   const channel = supabase.channel("sarya-lounge", { config: { private: true, presence: { key: session.user.id } } });
   loungeChannel = channel;
@@ -762,7 +649,7 @@ async function startLoungePresence(session, profile) {
     if (status === "SUBSCRIBED") {
       loungeConnection.textContent = "Online";
       const { error: trackError } = await channel.track({
-        user_id: session.user.id, display_name: profile.display_name || "Mitglied", avatar_path: profile.avatar_path || null,
+        user_id: session.user.id, display_name: profile.display_name || "Mitglied",
         online_at: new Date().toISOString()
       });
       if (trackError) {
@@ -995,6 +882,11 @@ const gameWordBank = {
   "Gegenstände": ["Staubsauger", "Zahnbürste", "Regenschirm", "Mikrowelle", "Sonnenbrille", "Fernbedienung", "Kopfhörer", "Kühlschrank", "Schlüssel", "Toaster", "Schlafsack", "Koffer", "Taschenlampe", "Föhn"]
 };
 function setGameStatus(message) { if (gameStatus) gameStatus.textContent = message; }
+function showLudo() {
+  hideMemberSections();
+  $("#ludo-view").classList.remove("hidden");
+  setActiveNav("games");
+}
 function showGame() {
   hideMemberSections();
   gameView.classList.remove("hidden");
@@ -1180,7 +1072,7 @@ async function renderSession(session) {
     adminView.classList.add("hidden"); loungeCard.classList.add("hidden");
     chatView.classList.add("hidden"); videoView.classList.add("hidden");
     const { data: profile, error } = await supabase.from("profiles")
-      .select("display_name, role, status, avatar_path").eq("id", session.user.id).single();
+      .select("display_name, role, status").eq("id", session.user.id).single();
     if (error || !profile) {
       currentProfile = null; memberStatus.textContent = "Dein Profil konnte nicht geladen werden.";
       memberMessage.textContent = error?.message ?? "Kein Profil gefunden."; return;
@@ -1266,75 +1158,15 @@ document.querySelectorAll(".nav-item").forEach((item) => {
   item.addEventListener("click", () => {
     const destination = item.dataset.nav;
     if (destination === "home") showLounge();
-    else if (destination === "games") showGame();
+    else if (destination === "games") showLudo();
     else if (destination === "chat") showChat();
     else if (destination === "profile") showProfile();
   });
 });
-$("#save-profile-button").addEventListener("click", saveProfileChanges);
 $("#logout-button").addEventListener("click", async () => {
   await leaveVideoRoom(); await stopLoungePresence();
   if (supabase) await supabase.auth.signOut();
   showLogin("Du wurdest abgemeldet.");
-});
-
-// Permanently delete the signed-in account through the protected Supabase Edge Function.
-$("#delete-account-button").addEventListener("click", async () => {
-  const button = $("#delete-account-button");
-  const status = $("#delete-account-status");
-  if (!supabase || !currentUserId) {
-    status.textContent = "Du bist nicht angemeldet.";
-    return;
-  }
-
-  const firstConfirmation = window.confirm(
-    "Möchtest du dein SARYA-Konto wirklich endgültig löschen? Dein Profil wird anonymisiert. Gruppen- und Privatnachrichten bleiben erhalten."
-  );
-  if (!firstConfirmation) return;
-
-  const typedConfirmation = window.prompt(
-    "Zur Bestätigung bitte genau LÖSCHEN eingeben."
-  );
-  if (typedConfirmation !== "LÖSCHEN") {
-    status.textContent = "Die Kontolöschung wurde nicht bestätigt.";
-    return;
-  }
-
-  button.disabled = true;
-  status.textContent = "Dein Konto wird sicher gelöscht …";
-
-  try {
-    await leaveVideoRoom();
-    await stopLoungePresence();
-
-    // Keep this slug exactly as deployed in the Supabase dashboard.
-    const { data, error } = await supabase.functions.invoke("Delete-Account-", {
-      method: "POST",
-    });
-
-    if (error) {
-      let detail = error.message || "Unbekannter Fehler.";
-      try {
-        const context = error.context;
-        if (context && typeof context.json === "function") {
-          const payload = await context.json();
-          if (payload?.error) detail = payload.error;
-        }
-      } catch (_) {}
-      throw new Error(detail);
-    }
-
-    if (!data?.success) {
-      throw new Error(data?.error || "Die Löschung wurde vom Server nicht bestätigt.");
-    }
-
-    await supabase.auth.signOut({ scope: "local" });
-    showLogin("Dein Konto wurde gelöscht. Deine Nachrichten bleiben anonymisiert erhalten.");
-  } catch (error) {
-    console.error("SARYA account deletion failed:", error);
-    status.textContent = `Kontolöschung fehlgeschlagen: ${error?.message || "Bitte später erneut versuchen."}`;
-    button.disabled = false;
-  }
 });
 $("#create-invite-button").addEventListener("click", async () => {
   const button = $("#create-invite-button"), output = $("#invite-code-output");
@@ -1364,7 +1196,9 @@ videoMicButton.addEventListener("click", toggleVideoMic);
 videoCameraButton.addEventListener("click", toggleVideoCamera);
 $("#video-switch-camera-button").addEventListener("change", switchVideoCamera);
 
-$("#open-game-button").addEventListener("click", showGame);
+$("#open-game-button").addEventListener("click", showLudo);
+$("#back-from-ludo-button").addEventListener("click", showLounge);
+$("#ludo-open-whoami").addEventListener("click", showGame);
 $("#back-from-game-button").addEventListener("click", showLounge);
 $("#game-create-room").addEventListener("click", createGameRoom);
 $("#game-join-room").addEventListener("click", joinGameRoom);
