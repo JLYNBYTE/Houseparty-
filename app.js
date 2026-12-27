@@ -1380,7 +1380,7 @@ async function renderSession(session) {
     adminView.classList.add("hidden"); loungeCard.classList.add("hidden");
     chatView.classList.add("hidden"); videoView.classList.add("hidden");
     const { data: profile, error } = await supabase.from("profiles")
-      .select("display_name, role, status").eq("id", session.user.id).single();
+      .select("display_name, role, status, avatar_path").eq("id", session.user.id).single();
     if (error || !profile) {
       currentProfile = null; memberStatus.textContent = "Dein Profil konnte nicht geladen werden.";
       memberMessage.textContent = error?.message ?? "Kein Profil gefunden."; return;
@@ -1473,6 +1473,56 @@ document.querySelectorAll(".nav-item").forEach((item) => {
     else if (destination === "profile") showProfile();
   });
 });
+
+async function deleteOwnAccount() {
+  const button = $("#delete-account-button");
+  const status = $("#delete-account-status");
+  if (!supabase || !currentUserId || !currentProfile) {
+    status.textContent = "Du bist nicht angemeldet. Bitte melde dich erneut an.";
+    return;
+  }
+
+  const confirmed = window.confirm(
+    "Möchtest du dein SARYA-Konto wirklich endgültig löschen?\n\n" +
+    "Dein Profil wird anonymisiert. Gruppen- und Privatnachrichten bleiben erhalten. " +
+    "Diese Aktion kann nicht rückgängig gemacht werden."
+  );
+  if (!confirmed) return;
+
+  button.disabled = true;
+  status.textContent = "Konto wird anonymisiert und gelöscht …";
+  try {
+    await leaveVideoRoom();
+    await stopLoungePresence();
+
+    const { data, error } = await supabase.functions.invoke("Delete-Account-", {
+      body: { confirm: true }
+    });
+    if (error) {
+      let detail = error.message || "Unbekannter Fehler";
+      try {
+        const response = error.context;
+        if (response && typeof response.json === "function") {
+          const payload = await response.json();
+          detail = payload?.error || payload?.message || detail;
+        }
+      } catch (_) {}
+      throw new Error(detail);
+    }
+    if (data?.error) throw new Error(data.error);
+    if (data === null || data === undefined) {
+      throw new Error("Der Server hat keine Bestätigung zurückgegeben. Bitte Status prüfen, bevor du es erneut versuchst.");
+    }
+
+    await supabase.auth.signOut();
+    showLogin("Dein Konto wurde gelöscht. Dein Profil wurde anonymisiert; deine Nachrichten bleiben erhalten.");
+  } catch (error) {
+    console.error("SARYA account deletion failed:", error);
+    status.textContent = `Kontolöschung fehlgeschlagen: ${error?.message || "Bitte erneut versuchen."}`;
+    button.disabled = false;
+  }
+}
+
 $("#logout-button").addEventListener("click", async () => {
   await leaveVideoRoom(); await stopLoungePresence();
   if (supabase) await supabase.auth.signOut();
@@ -1542,3 +1592,4 @@ if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
 }
 
 $("#save-profile-button").addEventListener("click", saveProfileChanges);
+$("#delete-account-button").addEventListener("click", deleteOwnAccount);
