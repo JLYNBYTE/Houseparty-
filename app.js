@@ -1344,6 +1344,7 @@ videoCameraButton.addEventListener("click", toggleVideoCamera);
 $("#video-switch-camera-button").addEventListener("change", switchVideoCamera);
 
 $("#open-game-button").addEventListener("click", showLudo);
+$("#open-whoami-button").addEventListener("click", showGame);
 $("#back-from-ludo-button").addEventListener("click", showLounge);
 $("#ludo-open-whoami").addEventListener("click", showGame);
 $("#back-from-game-button").addEventListener("click", showLounge);
