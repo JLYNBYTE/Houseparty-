@@ -216,3 +216,17 @@ body{padding-bottom:calc(88px + env(safe-area-inset-bottom))}
   body:has(#ludo-view:not(.hidden)) .ludo-chat-strip { display:none; }
   body:has(#ludo-view:not(.hidden)) .ludo-board-frame { width:min(calc(100vw - 22px), calc(100dvh - 190px)); }
 }
+
+
+/* Restored profile avatar presentation */
+.profile-avatar-wrap{width:88px;height:88px;display:grid;place-items:center;overflow:hidden;border:2px solid #a87cff;border-radius:50%;background:linear-gradient(135deg,#604477,#30213d);box-shadow:0 0 22px #a87cff30}
+.profile-avatar-image{width:100%;height:100%;object-fit:cover}
+.profile-avatar-placeholder{font-size:2.2rem}
+.profile-edit-layout{display:grid;grid-template-columns:88px minmax(0,1fr);gap:16px;align-items:start;margin:8px 0 18px}
+.profile-edit-fields{min-width:0}
+.profile-edit-fields label{margin:5px 0 7px}
+.profile-edit-help{margin:6px 0;color:#a99daf;font-size:.7rem;line-height:1.4}
+.chat-message-avatar{overflow:hidden}
+.chat-message-avatar img{display:block;width:100%;height:100%;object-fit:cover;border-radius:inherit}
+
+.online-avatar,.private-avatar{overflow:hidden}.online-avatar img,.private-avatar img{width:100%;height:100%;object-fit:cover;border-radius:inherit;display:block}

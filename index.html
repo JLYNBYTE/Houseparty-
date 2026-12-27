@@ -226,10 +226,29 @@
         <div class="profile-card">
           <p class="eyebrow">DEIN BEREICH</p>
           <h3 id="profile-title">👤 Mein Profil</h3>
-          <div class="profile-detail"><span>Mitglied</span><strong id="profile-display-name">–</strong></div>
+          <div class="profile-edit-layout">
+            <div class="profile-avatar-wrap">
+              <img id="profile-avatar-preview" class="profile-avatar-image hidden" alt="Dein Profilbild">
+              <div id="profile-avatar-placeholder" class="profile-avatar-placeholder" aria-hidden="true">👤</div>
+            </div>
+            <div class="profile-edit-fields">
+              <label for="profile-name-input">Anzeigename</label>
+              <input id="profile-name-input" type="text" minlength="2" maxlength="40" autocomplete="nickname" placeholder="Dein Anzeigename">
+              <label for="profile-avatar-input">Profilbild</label>
+              <input id="profile-avatar-input" type="file" accept="image/jpeg,image/png,image/webp,image/gif">
+              <p class="profile-edit-help">JPG, PNG, WEBP oder GIF · maximal 5 MB</p>
+              <button id="save-profile-button" type="button">Profil speichern</button>
+              <p id="profile-edit-status" class="message" role="status" aria-live="polite"></p>
+            </div>
+          </div>
           <div class="profile-detail"><span>Status</span><strong id="profile-member-status">–</strong></div>
           <button id="open-admin-button" class="secondary hidden" type="button">🛡️ Admin-Verwaltung öffnen</button>
           <button id="logout-button" class="secondary profile-logout" type="button">Abmelden</button>
+          <div class="profile-delete-area">
+            <p class="profile-delete-warning">Wenn du dein Konto löschst, wird dein Profil anonymisiert. Deine Gruppen- und Privatnachrichten bleiben erhalten.</p>
+            <button id="delete-account-button" class="danger profile-delete-button" type="button">Konto endgültig löschen</button>
+            <p id="delete-account-status" class="message" role="status" aria-live="polite"></p>
+          </div>
         </div>
       </section>
       <nav id="bottom-nav" class="bottom-nav hidden" aria-label="Hauptnavigation">
