@@ -54,6 +54,8 @@
           <span class="chat-live-label"><span class="online-live-dot"></span> Crew-Spiel</span>
         </div>
         <p id="game-status" class="game-status" role="status">Erstelle einen Spielraum oder tritt einem bestehenden Raum bei.</p>
+        <div class="game-live-layout">
+          <div class="game-main-column">
         <div id="game-lobby" class="game-panel">
           <h4>Spielraum</h4>
           <button id="game-create-room" type="button">＋ Spielraum erstellen</button>
@@ -97,6 +99,23 @@
           </div>
           <div id="game-finished-panel" class="game-finished-panel hidden"><h4>🏆 Spiel beendet</h4><p>Alle Spielergebnisse sind in der Übersicht sichtbar.</p></div>
           <button id="game-leave-room" class="secondary" type="button">Spielraum verlassen</button>
+          </div>
+          <aside class="game-social-column" aria-label="Videochat und Chat während des Spiels">
+            <section class="game-video-dock">
+              <div class="game-dock-heading"><div><p class="eyebrow">SARYA LIVE</p><h4>📹 Video-Crew</h4></div><span id="game-video-count" class="game-video-count">Nicht verbunden</span></div>
+              <p id="game-video-hint" class="game-dock-hint">Starte den Videochat, um die Crew zu sehen.</p>
+              <div id="game-video-slot" class="game-video-slot"></div>
+              <div id="game-video-controls-slot" class="game-video-controls-slot"></div>
+            </section>
+            <section class="game-chat-dock">
+              <button id="game-chat-toggle" class="game-chat-toggle secondary" type="button" aria-expanded="false">💬 Chat einblenden</button>
+              <div id="game-chat-panel" class="game-chat-panel hidden">
+                <div id="game-chat-messages-slot"></div>
+                <div id="game-chat-composer-slot"></div>
+                <p id="game-chat-status-slot" class="chat-message-status" role="status"></p>
+              </div>
+            </section>
+          </aside>
         </div>
       </section>
       <section id="chat-view" class="chat-view hidden" aria-labelledby="chat-title">
