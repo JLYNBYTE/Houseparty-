@@ -383,19 +383,68 @@ async function openPrivateConversation(person, knownId = null) {
 }
 async function sendPrivateMessage(event) {
   event.preventDefault();
-  if (!activePrivateConversationId || !currentUserId) return;
-  const input = $("#private-message-input"), button = $("#private-send-button"), body = input.value.trim();
-  if (!body) return;
-  if (body.length > 1000) { $("#private-thread-status").textContent = "Eine Nachricht darf höchstens 1.000 Zeichen enthalten."; return; }
-  button.disabled = true; $("#private-thread-status").textContent = "Nachricht wird gesendet …";
-  const { data, error } = await supabase.from("private_messages")
-    .insert({ conversation_id: activePrivateConversationId, sender_id: currentUserId, body })
-    .select("id, conversation_id, sender_id, body, created_at").single();
-  button.disabled = false;
-  if (error) { $("#private-thread-status").textContent = `Nachricht konnte nicht gesendet werden: ${error.message}`; return; }
-  input.value = ""; renderPrivateMessage(data, currentProfile.display_name);
-  await markPrivateConversationRead(activePrivateConversationId);
-  $("#private-thread-status").textContent = ""; input.focus();
+
+  const status = $("#private-thread-status");
+  const input = $("#private-message-input");
+  const button = $("#private-send-button");
+
+  if (!supabase) {
+    status.textContent = "Keine Verbindung zur Nachrichten-Datenbank. Bitte App neu laden.";
+    return;
+  }
+  if (!currentUserId) {
+    status.textContent = "Deine Anmeldung ist nicht mehr aktiv. Bitte melde dich erneut an.";
+    return;
+  }
+  if (!activePrivateConversationId) {
+    status.textContent = "Keine aktive Unterhaltung ausgewählt. Bitte öffne den Chat erneut.";
+    return;
+  }
+
+  const body = input.value.trim();
+  if (!body) {
+    status.textContent = "Bitte gib zuerst eine Nachricht ein.";
+    return;
+  }
+  if (body.length > 1000) {
+    status.textContent = "Eine Nachricht darf höchstens 1.000 Zeichen enthalten.";
+    return;
+  }
+
+  button.disabled = true;
+  status.textContent = "Nachricht wird gesendet …";
+
+  try {
+    const { data, error } = await supabase.from("private_messages")
+      .insert({
+        conversation_id: activePrivateConversationId,
+        sender_id: currentUserId,
+        body
+      })
+      .select("id, conversation_id, sender_id, body, created_at")
+      .single();
+
+    if (error) {
+      console.error("SARYA private message insert failed:", error);
+      status.textContent = `Nachricht konnte nicht gesendet werden: ${error.message || "Unbekannter Datenbankfehler"}`;
+      return;
+    }
+    if (!data) {
+      status.textContent = "Der Server hat den Versand nicht bestätigt. Bitte Unterhaltung neu öffnen.";
+      return;
+    }
+
+    input.value = "";
+    renderPrivateMessage(data, currentProfile?.display_name || "Du");
+    await markPrivateConversationRead(activePrivateConversationId);
+    status.textContent = "Nachricht gesendet.";
+    input.focus();
+  } catch (error) {
+    console.error("SARYA private message unexpected error:", error);
+    status.textContent = `Versand fehlgeschlagen: ${error?.message || String(error)}`;
+  } finally {
+    button.disabled = false;
+  }
 }
 async function closePrivateConversation() {
   await stopPrivateRealtime();
