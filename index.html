@@ -73,33 +73,28 @@
           <div class="ludo-brand"><span class="ludo-popcorn">🍿</span><div><strong>SARYA LUDO</strong><small>YOUR CREW. YOUR GAME.</small></div></div>
           <span class="ludo-online-pill"><span class="online-live-dot"></span> Crew</span>
         </header>
-        <div class="ludo-hero-title"><p class="eyebrow">SARYA GAME NIGHT</p><h3 id="ludo-title">Lass uns Ludo spielen</h3><p>Vier Farben. Eine Crew. Ein Ziel.</p></div>
-        <div class="ludo-layout">
-          <main class="ludo-board-column">
-            <div class="ludo-board-frame">
-              <div class="ludo-board" role="img" aria-label="Vorschau des Ludo-Spielbretts mit vier farbigen Startbereichen">
-                <div class="ludo-home ludo-home-green"><div class="ludo-home-inner"><i></i><i></i><i></i><i></i></div></div>
-                <div class="ludo-home ludo-home-red"><div class="ludo-home-inner"><i></i><i></i><i></i><i></i></div></div>
-                <div class="ludo-home ludo-home-yellow"><div class="ludo-home-inner"><i></i><i></i><i></i><i></i></div></div>
-                <div class="ludo-home ludo-home-purple"><div class="ludo-home-inner"><i></i><i></i><i></i><i></i></div></div>
-                <div class="ludo-track ludo-track-top"></div><div class="ludo-track ludo-track-right"></div><div class="ludo-track ludo-track-bottom"></div><div class="ludo-track ludo-track-left"></div>
-                <div class="ludo-center"><span>🍿</span><strong>SARYA</strong><small>FINISH</small></div>
-                <span class="ludo-pawn pawn-green"></span><span class="ludo-pawn pawn-red"></span><span class="ludo-pawn pawn-yellow"></span><span class="ludo-pawn pawn-purple"></span>
-              </div>
+        <div class="ludo-hero-title"><h3 id="ludo-title">Lass uns Ludo spielen</h3><p>Vier Farben. Eine Crew. Ein Ziel.</p></div>
+        <div class="ludo-stage">
+          <div class="ludo-board-frame">
+            <div id="ludo-board" class="ludo-board" aria-label="Ludo-Spielbrett mit vier farbigen Spielerbereichen">
+              <div class="ludo-home ludo-home-green" data-color="green"><div class="ludo-home-profile"><div class="ludo-home-avatar">+</div><strong>Platz frei</strong><small>GRÜN</small></div><div class="ludo-home-pawns"><i></i><i></i><i></i><i></i></div></div>
+              <div class="ludo-home ludo-home-red" data-color="red"><div class="ludo-home-profile"><div class="ludo-home-avatar">+</div><strong>Platz frei</strong><small>ROT</small></div><div class="ludo-home-pawns"><i></i><i></i><i></i><i></i></div></div>
+              <div class="ludo-home ludo-home-purple" data-color="purple"><div class="ludo-home-profile"><div class="ludo-home-avatar">+</div><strong>Platz frei</strong><small>LILA</small></div><div class="ludo-home-pawns"><i></i><i></i><i></i><i></i></div></div>
+              <div class="ludo-home ludo-home-yellow" data-color="yellow"><div class="ludo-home-profile"><div class="ludo-home-avatar">+</div><strong>Platz frei</strong><small>GELB</small></div><div class="ludo-home-pawns"><i></i><i></i><i></i><i></i></div></div>
+              <div id="ludo-track-grid" class="ludo-track-grid" aria-hidden="true"></div>
+              <div class="ludo-center"><span>🍿</span><strong>SARYA</strong><small>FINISH</small></div>
             </div>
-            <div class="ludo-board-caption"><span><i class="ludo-dot green"></i> Grün</span><span><i class="ludo-dot purple"></i> Lila</span><span><i class="ludo-dot red"></i> Rot</span><span><i class="ludo-dot yellow"></i> Gelb</span></div>
-          </main>
+          </div>
           <aside class="ludo-side-column">
-            <section class="ludo-panel ludo-players-panel"><div class="ludo-panel-heading"><div><span class="ludo-kicker">DEINE CREW</span><h4>Spielerplätze</h4></div><span class="ludo-player-count">0/4</span></div>
-              <div class="ludo-player-slot host"><span class="ludo-slot-color green"></span><span class="ludo-avatar">J</span><span class="ludo-player-name">Warte auf Spieler …</span><span class="ludo-host-tag">HOST</span></div>
-              <div class="ludo-player-slot"><span class="ludo-slot-color purple"></span><span class="ludo-avatar">+</span><span class="ludo-player-name">Freier Platz</span></div>
-              <div class="ludo-player-slot"><span class="ludo-slot-color red"></span><span class="ludo-avatar">+</span><span class="ludo-player-name">Freier Platz</span></div>
-              <div class="ludo-player-slot"><span class="ludo-slot-color yellow"></span><span class="ludo-avatar">+</span><span class="ludo-player-name">Freier Platz</span></div>
+            <section class="ludo-panel ludo-players-panel"><div class="ludo-panel-heading"><div><span class="ludo-kicker">YOUR CREW</span><h4>Spielerplätze</h4></div><span id="ludo-player-count" class="ludo-player-count">0/4</span></div>
+              <div id="ludo-player-list" class="ludo-player-list"><div class="ludo-player-slot"><span class="ludo-slot-color green"></span><span class="ludo-avatar">+</span><span class="ludo-player-name">Grün · Freier Platz</span></div><div class="ludo-player-slot"><span class="ludo-slot-color red"></span><span class="ludo-avatar">+</span><span class="ludo-player-name">Rot · Freier Platz</span></div><div class="ludo-player-slot"><span class="ludo-slot-color purple"></span><span class="ludo-avatar">+</span><span class="ludo-player-name">Lila · Freier Platz</span></div><div class="ludo-player-slot"><span class="ludo-slot-color yellow"></span><span class="ludo-avatar">+</span><span class="ludo-player-name">Gelb · Freier Platz</span></div></div>
             </section>
-            <section class="ludo-panel ludo-action-panel"><span class="ludo-kicker">SPIELSTART</span><h4>Bereit für eine Runde?</h4><p>Erstelle einen privaten Spielraum und lade bis zu drei Crew-Mitglieder ein.</p><button id="ludo-create-room" class="ludo-primary-button" type="button" disabled>＋ Spielraum erstellen</button><p class="ludo-coming-note">Spielräume und Multiplayer werden im nächsten Entwicklungsschritt aktiviert.</p></section>
+            <section class="ludo-panel ludo-action-panel"><span class="ludo-kicker">SPIELSTART</span><h4>Bereit für eine Runde?</h4><p>Erstelle einen Spielraum und lass bis zu drei Crew-Mitglieder dazukommen.</p><button id="ludo-create-room" class="ludo-primary-button" type="button" disabled>＋ Spielraum erstellen</button><p class="ludo-coming-note">Spielräume und Spielzüge werden im nächsten Schritt aktiviert.</p></section>
             <button id="ludo-open-whoami" class="ludo-secondary-button" type="button">🎭 Wer bin ich? öffnen</button>
           </aside>
         </div>
+        <div class="ludo-controls"><div class="ludo-round-pill"><span>👥</span><div><strong>Spielrunde</strong><small id="ludo-round-count">0 / 4 Spieler</small></div></div><div class="ludo-dice-preview">⚄</div><button class="ludo-roll-button" type="button" disabled>Würfeln</button></div>
+        <div class="ludo-chat-strip"><span>💬</span><span>Nachricht an die Gruppe …</span><span class="ludo-chat-send">➤</span></div>
       </section>
 
       <section id="game-view" class="game-view hidden" aria-labelledby="game-title">

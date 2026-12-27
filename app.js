@@ -882,8 +882,34 @@ const gameWordBank = {
   "Gegenstände": ["Staubsauger", "Zahnbürste", "Regenschirm", "Mikrowelle", "Sonnenbrille", "Fernbedienung", "Kopfhörer", "Kühlschrank", "Schlüssel", "Toaster", "Schlafsack", "Koffer", "Taschenlampe", "Föhn"]
 };
 function setGameStatus(message) { if (gameStatus) gameStatus.textContent = message; }
+function renderLudoTrack() {
+  const grid = $("#ludo-track-grid");
+  if (!grid || grid.dataset.ready === "1") return;
+  const lanes = new Map();
+  for (let r = 1; r <= 5; r++) lanes.set(`${r}-7`, "green");
+  for (let c = 9; c <= 13; c++) lanes.set(`7-${c}`, "red");
+  for (let r = 9; r <= 13; r++) lanes.set(`${r}-7`, "yellow");
+  for (let c = 1; c <= 5; c++) lanes.set(`7-${c}`, "purple");
+  const safe = new Set(["2-7", "7-12", "12-7", "7-2"]);
+  for (let r = 0; r < 15; r++) {
+    for (let c = 0; c < 15; c++) {
+      const inTrack = (r >= 6 && r <= 8) || (c >= 6 && c <= 8);
+      if (!inTrack) continue;
+      const cell = document.createElement("span");
+      cell.className = "ludo-cell";
+      const lane = lanes.get(`${r}-${c}`);
+      if (lane) cell.classList.add(`lane-${lane}`);
+      if (safe.has(`${r}-${c}`)) cell.classList.add("safe");
+      cell.style.gridRow = String(r + 1);
+      cell.style.gridColumn = String(c + 1);
+      grid.appendChild(cell);
+    }
+  }
+  grid.dataset.ready = "1";
+}
 function showLudo() {
   hideMemberSections();
+  renderLudoTrack();
   $("#ludo-view").classList.remove("hidden");
   setActiveNav("games");
 }
