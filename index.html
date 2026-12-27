@@ -141,7 +141,22 @@
           <button id="video-leave-button" class="danger hidden" type="button">Videochat verlassen</button>
         </div>
       </section>
-      <button id="logout-button" class="secondary" type="button">Abmelden</button><p id="member-message" class="message" role="status"></p>
+      <section id="profile-view" class="profile-view hidden" aria-labelledby="profile-title">
+        <div class="profile-card">
+          <p class="eyebrow">DEIN BEREICH</p>
+          <h3 id="profile-title">👤 Mein Profil</h3>
+          <div class="profile-detail"><span>Mitglied</span><strong id="profile-display-name">–</strong></div>
+          <div class="profile-detail"><span>Status</span><strong id="profile-member-status">–</strong></div>
+          <button id="logout-button" class="secondary profile-logout" type="button">Abmelden</button>
+        </div>
+      </section>
+      <nav id="bottom-nav" class="bottom-nav hidden" aria-label="Hauptnavigation">
+        <button class="nav-item active" type="button" data-nav="home" aria-current="page"><span class="nav-icon">⌂</span><span>Home</span></button>
+        <button class="nav-item" type="button" data-nav="games"><span class="nav-icon">🎮</span><span>Spiele</span></button>
+        <button class="nav-item" type="button" data-nav="chat"><span class="nav-icon">💬</span><span>Chat</span></button>
+        <button class="nav-item" type="button" data-nav="profile"><span class="nav-icon">👤</span><span>Profil</span></button>
+      </nav>
+      <p id="member-message" class="message" role="status"></p>
     </section>
     <footer>🍿 SARYA House Party · YOUR CREW. YOUR PARTY.</footer>
   </main>

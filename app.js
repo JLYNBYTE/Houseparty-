@@ -18,11 +18,6 @@ const videoView = $("#video-view"), videoGrid = $("#video-grid");
 const videoStatus = $("#video-status"), videoJoinButton = $("#video-join-button");
 const videoLeaveButton = $("#video-leave-button"), videoMicButton = $("#video-mic-button");
 const videoCameraButton = $("#video-camera-button");
-const videoControls = document.querySelector("#video-view .video-controls");
-const gameVideoSlot = $("#game-video-slot"), gameVideoControlsSlot = $("#game-video-controls-slot");
-const gameChatPanel = $("#game-chat-panel"), gameChatToggle = $("#game-chat-toggle");
-const gameVideoCount = $("#game-video-count"), gameVideoHint = $("#game-video-hint");
-let gameMediaMounted = false;
 
 const configured = typeof SUPABASE_PUBLISHABLE_KEY === "string" &&
   SUPABASE_PUBLISHABLE_KEY.startsWith("sb_publishable_");
@@ -42,6 +37,8 @@ function showLogin(message = "") {
   chatView.classList.add("hidden");
   videoView.classList.add("hidden");
   $("#game-view").classList.add("hidden");
+  $("#profile-view")?.classList.add("hidden");
+  $("#bottom-nav")?.classList.add("hidden");
   loginMessage.textContent = message;
   currentProfile = null;
   currentUserId = null;
@@ -49,23 +46,38 @@ function showLogin(message = "") {
   profileNameCache.clear();
 }
 function showMember() { loginView.classList.add("hidden"); memberView.classList.remove("hidden"); }
-function showLounge() {
+function setActiveNav(name) {
+  document.querySelectorAll(".nav-item").forEach((item) => {
+    const active = item.dataset.nav === name;
+    item.classList.toggle("active", active);
+    if (active) item.setAttribute("aria-current", "page");
+    else item.removeAttribute("aria-current");
+  });
+}
+function showProfile() {
   unmountGameMedia();
+  loungeCard.classList.add("hidden"); chatView.classList.add("hidden"); videoView.classList.add("hidden");
+  $("#game-view").classList.add("hidden"); $("#profile-view").classList.remove("hidden");
+  $("#profile-display-name").textContent = currentProfile?.display_name || "Mitglied";
+  $("#profile-member-status").textContent = statusLabel(currentProfile?.status);
+  setActiveNav("profile");
+}
+function showLounge() {
   chatView.classList.add("hidden");
   videoView.classList.add("hidden");
   $("#game-view").classList.add("hidden");
   loungeCard.classList.remove("hidden");
+  setActiveNav("home");
 }
 function showChat() {
-  unmountGameMedia();
   loungeCard.classList.add("hidden");
   videoView.classList.add("hidden");
   $("#game-view").classList.add("hidden");
   chatView.classList.remove("hidden");
+  setActiveNav("chat");
   loadChatMessages();
 }
 function showVideo() {
-  unmountGameMedia();
   loungeCard.classList.add("hidden");
   chatView.classList.add("hidden");
   $("#game-view").classList.add("hidden");
@@ -278,14 +290,13 @@ function setVideoStatus(message) { if (videoStatus) videoStatus.textContent = me
 function makeVideoTile(participant, local = false) {
   let tile = videoTiles.get(participant.identity);
   if (tile) return tile;
-  videoGrid.querySelector(".video-empty")?.remove();
   const article = document.createElement("article"); article.className = "video-tile";
   const media = document.createElement("div"); media.className = "video-media";
   const placeholder = document.createElement("div"); placeholder.className = "video-placeholder"; placeholder.textContent = "📷 Kamera aus";
   const name = document.createElement("span"); name.className = "video-name";
   name.textContent = `${participant.name || (local ? currentProfile?.display_name : "") || "Mitglied"}${local ? " (Du)" : ""}`;
   media.append(placeholder); article.append(media, name); videoGrid.append(article);
-  tile = { article, media, placeholder }; videoTiles.set(participant.identity, tile); updateGameVideoDock(); return tile;
+  tile = { article, media, placeholder }; videoTiles.set(participant.identity, tile); return tile;
 }
 function attachVideo(track, participant, local = false) {
   const tile = makeVideoTile(participant, local);
@@ -300,7 +311,7 @@ function attachAudio(track) {
 function removeVideoTile(identity) {
   const tile = videoTiles.get(identity); if (!tile) return;
   tile.media.querySelectorAll("video").forEach((el) => el.remove());
-  tile.article.remove(); videoTiles.delete(identity); updateGameVideoDock();
+  tile.article.remove(); videoTiles.delete(identity);
 }
 async function joinVideoRoom() {
   if (!supabase || !currentProfile || currentProfile.status !== "approved") {
@@ -316,17 +327,15 @@ async function joinVideoRoom() {
       makeVideoTile(participant);
       if (track.kind === Track.Kind.Video) attachVideo(track, participant);
       if (track.kind === Track.Kind.Audio) attachAudio(track);
-      updateGameVideoDock();
     });
     room.on(RoomEvent.TrackUnsubscribed, (track, publication, participant) => {
       track.detach().forEach((el) => el.remove());
       if (track.kind === Track.Kind.Video) videoTiles.get(participant.identity)?.placeholder.classList.remove("hidden");
-      updateGameVideoDock();
     });
     room.on(RoomEvent.ParticipantConnected, (participant) => makeVideoTile(participant));
     room.on(RoomEvent.ParticipantDisconnected, (participant) => removeVideoTile(participant.identity));
     room.on(RoomEvent.Disconnected, () => {
-      videoGrid.replaceChildren(); videoTiles.clear(); livekitRoom = null; updateGameVideoDock();
+      videoGrid.replaceChildren(); videoTiles.clear(); livekitRoom = null;
       videoJoinButton.disabled = false; videoJoinButton.classList.remove("hidden");
       videoLeaveButton.classList.add("hidden"); videoMicButton.classList.add("hidden"); videoCameraButton.classList.add("hidden");
       $("#video-switch-camera-wrap").classList.add("hidden");
@@ -354,7 +363,7 @@ async function joinVideoRoom() {
     $("#video-switch-camera-button").value = "user";
     videoMicButton.textContent = "🎙️ Mikrofon ausschalten";
     videoCameraButton.textContent = "📷 Kamera ausschalten";
-    setVideoStatus("Du bist im SARYA-Videochat."); updateGameVideoDock();
+    setVideoStatus("Du bist im SARYA-Videochat.");
   } catch (error) {
     console.error("SARYA Videochat:", error);
     if (livekitRoom) { try { await livekitRoom.disconnect(); } catch (_) {} livekitRoom = null; }
@@ -368,7 +377,7 @@ async function leaveVideoRoom() {
     videoLeaveButton.classList.add("hidden"); videoMicButton.classList.add("hidden"); videoCameraButton.classList.add("hidden");
     $("#video-switch-camera-wrap").classList.add("hidden");
   }
-  videoGrid.replaceChildren(); videoTiles.clear(); updateGameVideoDock();
+  videoGrid.replaceChildren(); videoTiles.clear();
 }
 async function toggleVideoMic() {
   if (!livekitRoom) return;
@@ -437,8 +446,6 @@ const gameView = $("#game-view");
 const gameStatus = $("#game-status");
 let currentGameRoomId = null, currentGameState = null, currentGameIsHost = false;
 let gameRefreshTimer = null;
-let gameRefreshInFlight = false;
-let lastGameStateSignature = "";
 const gameWordBank = {
   "Prominente": ["Taylor Swift", "Dwayne Johnson", "Beyoncé", "Ed Sheeran", "Rihanna", "Keanu Reeves", "Adele", "Leonardo DiCaprio", "Helene Fischer", "Tom Holland", "Shakira", "Chris Hemsworth", "Lady Gaga", "Eminem", "Zendaya", "Harry Styles"],
   "Filme": ["Titanic", "Avatar", "Der König der Löwen", "Harry Potter", "Jurassic Park", "Findet Nemo", "Fluch der Karibik", "Kevin allein zu Haus", "Barbie", "Inception", "Frozen", "Shrek"],
@@ -447,44 +454,10 @@ const gameWordBank = {
   "Gegenstände": ["Staubsauger", "Zahnbürste", "Regenschirm", "Mikrowelle", "Sonnenbrille", "Fernbedienung", "Kopfhörer", "Kühlschrank", "Schlüssel", "Toaster", "Schlafsack", "Koffer", "Taschenlampe", "Föhn"]
 };
 function setGameStatus(message) { if (gameStatus) gameStatus.textContent = message; }
-function mountGameMedia() {
-  if (gameMediaMounted) return;
-  if (gameVideoSlot && videoGrid) gameVideoSlot.append(videoGrid);
-  if (gameVideoControlsSlot && videoControls) gameVideoControlsSlot.append(videoControls);
-  const messagesSlot = $("#game-chat-messages-slot"), composerSlot = $("#game-chat-composer-slot");
-  const statusSlot = $("#game-chat-status-slot");
-  if (messagesSlot && chatMessages) messagesSlot.append(chatMessages);
-  if (composerSlot && chatMessageForm) composerSlot.append(chatMessageForm);
-  if (statusSlot && chatMessageStatus) statusSlot.append(chatMessageStatus);
-  gameMediaMounted = true;
-  updateGameVideoDock();
-}
-function unmountGameMedia() {
-  if (!gameMediaMounted) return;
-  const videoView = $("#video-view");
-  const chatView = $("#chat-view");
-  if (videoView && videoGrid) videoView.insertBefore(videoGrid, videoView.querySelector(".video-controls"));
-  if (videoView && videoControls) videoView.append(videoControls);
-  if (chatView && chatMessages) chatView.insertBefore(chatMessages, chatMessageForm);
-  if (chatView && chatMessageForm) chatView.append(chatMessageForm);
-  if (chatView && chatMessageStatus) chatView.append(chatMessageStatus);
-  gameChatPanel?.classList.add("hidden");
-  gameChatToggle?.setAttribute("aria-expanded", "false");
-  if (gameChatToggle) gameChatToggle.textContent = "💬 Chat einblenden";
-  gameMediaMounted = false;
-}
-function updateGameVideoDock() {
-  if (!gameVideoCount || !gameVideoHint) return;
-  const count = videoTiles.size;
-  gameVideoCount.textContent = livekitRoom ? `${count} verbunden` : "Nicht verbunden";
-  gameVideoHint.textContent = livekitRoom
-    ? "Videochat läuft parallel zum Spiel."
-    : "Starte den Videochat über die Lounge, danach bleibt er hier sichtbar.";
-}
 function showGame() {
+  $("#profile-view").classList.add("hidden");
   loungeCard.classList.add("hidden"); chatView.classList.add("hidden"); videoView.classList.add("hidden");
   gameView.classList.remove("hidden");
-  mountGameMedia();
   if (currentGameRoomId) refreshGameState();
 }
 function stopGameRefresh() {
@@ -512,13 +485,7 @@ function extractRoomId(data) {
 }
 function renderGamePlayers(players, currentTurn) {
   const hostControls = $("#game-host-controls");
-  const isWaiting = currentGameState?.status === "waiting";
-  const isActive = currentGameState?.status === "active";
-  hostControls.classList.toggle("hidden", !currentGameIsHost || (!isWaiting && !isActive));
-  $("#game-category").classList.toggle("hidden", !isWaiting);
-  $("#game-assign-start").classList.toggle("hidden", !isWaiting);
-  $("#game-skip").classList.toggle("hidden", !isActive);
-  $("#game-end").classList.toggle("hidden", !isActive);
+  hostControls.classList.toggle("hidden", !currentGameIsHost || currentGameState?.status !== "waiting");
   const container = $("#game-players"); container.replaceChildren();
   if (!players?.length) { container.textContent = "Noch keine Spieler im Raum."; return; }
   for (const player of players) {
@@ -533,26 +500,9 @@ function renderGamePlayers(players, currentTurn) {
   }
 }
 async function refreshGameState(silent = false) {
-  if (!supabase || !currentGameRoomId || gameRefreshInFlight) return;
-  gameRefreshInFlight = true;
+  if (!supabase || !currentGameRoomId) return;
   const { data, error } = await supabase.rpc("sarya_game_get_state", { p_room_id: currentGameRoomId });
-  if (error) { gameRefreshInFlight = false; if (!silent) setGameStatus(`Spielstand konnte nicht geladen werden: ${gameErrorMessage(error)}`); return; }
-  const stateSignature = JSON.stringify(data);
-  if (silent && stateSignature === lastGameStateSignature) {
-    const { data: unchangedHints } = await supabase.rpc("sarya_game_get_hints", { p_room_id: currentGameRoomId });
-    const hintsBox = $("#game-hints"); hintsBox.replaceChildren();
-    if (!(unchangedHints?.hints || []).length) {
-      const empty = document.createElement("p"); empty.className = "muted"; empty.textContent = "Noch keine Hinweise."; hintsBox.append(empty);
-    } else {
-      for (const hint of unchangedHints.hints) {
-        const item = document.createElement("div"); item.className = "game-hint";
-        const sender = document.createElement("strong"); sender.textContent = `${hint.sender_name || "Mitglied"}: `;
-        item.append(sender, document.createTextNode(hint.hint)); hintsBox.append(item);
-      }
-    }
-    gameRefreshInFlight = false; return;
-  }
-  lastGameStateSignature = stateSignature;
+  if (error) { if (!silent) setGameStatus(`Spielstand konnte nicht geladen werden: ${gameErrorMessage(error)}`); return; }
   currentGameState = data;
 
   // Wichtig: Der RPC-Parameter heißt in Supabase target_room_id, nicht p_room_id.
@@ -573,7 +523,7 @@ async function refreshGameState(silent = false) {
   if (data.status === "waiting") setGameStatus("Warte auf weitere Spieler und den Spielstart durch den Spielleiter.");
   else if (data.status === "finished") setGameStatus("Diese Spielrunde ist beendet.");
   else setGameStatus("Das Spiel läuft. Die Übersicht aktualisiert sich automatisch.");
-  if (!isActive) { gameRefreshInFlight = false; return; }
+  if (!isActive) return;
   $("#game-current-player").textContent = activePlayer?.display_name || "Unbekannt";
   const isMyTurn = activePlayer?.user_id === currentUserId;
   $("#game-answer-panel").classList.toggle("hidden", !isMyTurn);
@@ -601,7 +551,6 @@ async function refreshGameState(silent = false) {
   }
   $("#game-hint-form").classList.toggle("hidden", isMyTurn);
   if (!myPlayer) setGameStatus("Du bist nicht als Spieler in diesem Raum eingetragen.");
-  gameRefreshInFlight = false;
 }
 async function createGameRoom() {
   const button = $("#game-create-room"); button.disabled = true;
@@ -675,7 +624,6 @@ async function endGameRoom() {
 }
 function leaveGameRoom() {
   stopGameRefresh(); currentGameRoomId = null; currentGameState = null; currentGameIsHost = false;
-  lastGameStateSignature = ""; gameRefreshInFlight = false;
   $("#game-room-panel").classList.add("hidden"); $("#game-lobby").classList.remove("hidden");
   $("#game-room-code").value = ""; setGameStatus("Du hast die lokale Spielansicht verlassen. Der Spielraum bleibt bestehen."); showLounge();
 }
@@ -722,6 +670,15 @@ loginForm.addEventListener("submit", async (event) => {
   if (error) { loginMessage.textContent = "Anmeldung fehlgeschlagen. Bitte E-Mail und Passwort prüfen."; return; }
   await renderSession(data.session);
 });
+document.querySelectorAll(".nav-item").forEach((item) => {
+  item.addEventListener("click", () => {
+    const destination = item.dataset.nav;
+    if (destination === "home") showLounge();
+    else if (destination === "games") showGame();
+    else if (destination === "chat") showChat();
+    else if (destination === "profile") showProfile();
+  });
+});
 $("#logout-button").addEventListener("click", async () => {
   await leaveVideoRoom(); await stopLoungePresence();
   if (supabase) await supabase.auth.signOut();
@@ -740,13 +697,6 @@ videoCameraButton.addEventListener("click", toggleVideoCamera);
 $("#video-switch-camera-button").addEventListener("change", switchVideoCamera);
 
 $("#open-game-button").addEventListener("click", showGame);
-gameChatToggle?.addEventListener("click", () => {
-  const opening = gameChatPanel.classList.contains("hidden");
-  gameChatPanel.classList.toggle("hidden", !opening);
-  gameChatToggle.setAttribute("aria-expanded", String(opening));
-  gameChatToggle.textContent = opening ? "💬 Chat ausblenden" : "💬 Chat einblenden";
-  if (opening) chatMessages.scrollTop = chatMessages.scrollHeight;
-});
 $("#back-from-game-button").addEventListener("click", showLounge);
 $("#game-create-room").addEventListener("click", createGameRoom);
 $("#game-join-room").addEventListener("click", joinGameRoom);
