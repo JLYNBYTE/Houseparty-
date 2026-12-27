@@ -121,8 +121,8 @@
       <section id="chat-view" class="chat-view hidden" aria-labelledby="chat-title">
         <div class="chat-header"><button id="back-to-lounge-button" class="small-button secondary" type="button">← Lounge</button><div><p class="eyebrow">SARYA COMMUNITY</p><h3 id="chat-title">💬 Nachrichten</h3></div><span class="chat-live-label"><span class="online-live-dot"></span> Live</span></div>
         <div class="message-tabs" role="tablist" aria-label="Nachrichtenbereich">
-          <button id="group-chat-tab" class="message-tab active" type="button" role="tab" aria-selected="true">👥 Gemeinschaft</button>
-          <button id="private-chat-tab" class="message-tab" type="button" role="tab" aria-selected="false">✉️ Privat</button>
+          <button id="group-chat-tab" class="message-tab active" type="button" role="tab" aria-selected="true">👥 Gemeinschaft <span id="group-tab-unread" class="unread-badge hidden" aria-label="0 ungelesene Nachrichten">0</span></button>
+          <button id="private-chat-tab" class="message-tab" type="button" role="tab" aria-selected="false">✉️ Privat <span id="private-tab-unread" class="unread-badge hidden" aria-label="0 ungelesene Nachrichten">0</span></button>
         </div>
         <div id="group-chat-panel">
           <div id="chat-messages" class="chat-messages" aria-live="polite"><p class="chat-empty">Nachrichten werden geladen …</p></div>
@@ -185,7 +185,7 @@
       <nav id="bottom-nav" class="bottom-nav hidden" aria-label="Hauptnavigation">
         <button class="nav-item active" type="button" data-nav="home" aria-current="page"><span class="nav-icon">⌂</span><span>Home</span></button>
         <button class="nav-item" type="button" data-nav="games"><span class="nav-icon">🎮</span><span>Spiele</span></button>
-        <button class="nav-item" type="button" data-nav="chat"><span class="nav-icon">💬</span><span>Chat</span></button>
+        <button class="nav-item" type="button" data-nav="chat"><span class="nav-icon">💬</span><span>Chat</span><span id="chat-nav-unread" class="unread-badge nav-unread-badge hidden" aria-label="0 ungelesene Nachrichten">0</span></button>
         <button class="nav-item" type="button" data-nav="profile"><span class="nav-icon">👤</span><span>Profil</span></button>
       </nav>
       <p id="member-message" class="message" role="status"></p>

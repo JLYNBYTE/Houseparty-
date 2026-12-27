@@ -202,6 +202,8 @@ async function loadChatMessages() {
   }
   for (const message of messages) renderChatMessage(message, profileNameCache.get(message.sender_id) || "Mitglied");
   chatMessageStatus.textContent = messages.length ? "Die letzten 100 Nachrichten werden angezeigt." : "Noch keine Nachrichten. Schreibe die erste Nachricht!";
+  if (!$("#group-chat-panel").classList.contains("hidden")) await markGroupChatRead();
+  else await refreshUnreadCounters();
 }
 async function sendChatMessage(event) {
   event.preventDefault();
@@ -224,7 +226,93 @@ let privateConversations = [];
 let activePrivateConversationId = null;
 let activePrivatePartner = null;
 let privateRealtimeChannel = null;
+
 let privateRenderedIds = new Set();
+let unreadRefreshRunning = false;
+let unreadRefreshQueued = false;
+
+function setUnreadBadge(id, count) {
+  const badge = document.getElementById(id);
+  if (!badge) return;
+  const value = Math.max(0, Number(count) || 0);
+  badge.textContent = value > 99 ? "99+" : String(value);
+  badge.classList.toggle("hidden", value === 0);
+  badge.setAttribute("aria-label", `${value} ungelesene Nachrichten`);
+}
+
+async function markGroupChatRead() {
+  if (!supabase || !currentUserId) return;
+  const { error } = await supabase.from("lounge_message_reads").upsert({
+    user_id: currentUserId,
+    last_read_at: new Date().toISOString()
+  }, { onConflict: "user_id" });
+  if (error) {
+    console.warn("SARYA Gruppenchat-Lesestatus konnte nicht gespeichert werden:", error.message);
+    return;
+  }
+  setUnreadBadge("group-tab-unread", 0);
+  await refreshUnreadCounters();
+}
+
+async function refreshUnreadCounters() {
+  if (!supabase || !currentUserId) return;
+  if (unreadRefreshRunning) { unreadRefreshQueued = true; return; }
+  unreadRefreshRunning = true;
+  try {
+    const { data: groupRead, error: groupReadError } = await supabase
+      .from("lounge_message_reads").select("last_read_at")
+      .eq("user_id", currentUserId).maybeSingle();
+    if (groupReadError) throw groupReadError;
+
+    let groupQuery = supabase.from("lounge_messages")
+      .select("id", { count: "exact", head: true })
+      .neq("sender_id", currentUserId);
+    if (groupRead?.last_read_at) groupQuery = groupQuery.gt("created_at", groupRead.last_read_at);
+    const { count: groupCount, error: groupCountError } = await groupQuery;
+    if (groupCountError) throw groupCountError;
+
+    const { data: conversations, error: conversationsError } = await supabase
+      .from("private_conversations")
+      .select("id");
+    if (conversationsError) throw conversationsError;
+
+    let privateCount = 0;
+    const ids = (conversations || []).map(item => item.id);
+    if (ids.length) {
+      const { data: reads, error: readsError } = await supabase
+        .from("private_conversation_reads")
+        .select("conversation_id,last_read_at")
+        .eq("user_id", currentUserId).in("conversation_id", ids);
+      if (readsError) throw readsError;
+      const readMap = new Map((reads || []).map(item => [item.conversation_id, item.last_read_at]));
+      for (const conversationId of ids) {
+        let query = supabase.from("private_messages")
+          .select("id", { count: "exact", head: true })
+          .eq("conversation_id", conversationId)
+          .neq("sender_id", currentUserId);
+        const readAt = readMap.get(conversationId);
+        if (readAt) query = query.gt("created_at", readAt);
+        const { count, error } = await query;
+        if (error) throw error;
+        privateCount += Number(count || 0);
+      }
+    }
+
+    const group = Number(groupCount || 0);
+    setUnreadBadge("group-tab-unread", group);
+    setUnreadBadge("private-tab-unread", privateCount);
+    setUnreadBadge("chat-nav-unread", group + privateCount);
+  } catch (error) {
+    console.warn("SARYA Ungelesen-Zähler konnten nicht aktualisiert werden:", error.message);
+  } finally {
+    unreadRefreshRunning = false;
+    if (unreadRefreshQueued) {
+      unreadRefreshQueued = false;
+      refreshUnreadCounters();
+    }
+  }
+}
+
 
 function setMessageMode(mode) {
   const group = mode === "group";
@@ -303,6 +391,7 @@ async function markPrivateConversationRead(conversationId) {
     conversation_id: conversationId, user_id: currentUserId, last_read_at: new Date().toISOString()
   }, { onConflict: "conversation_id,user_id" });
   if (error) console.warn("SARYA Lesestatus konnte nicht gespeichert werden:", error.message);
+  else await refreshUnreadCounters();
 }
 async function loadPrivateInbox() {
   if (!supabase || !currentUserId) return;
@@ -342,6 +431,7 @@ async function loadPrivateInbox() {
     list.append(button);
   }
   status.textContent = "";
+  await refreshUnreadCounters();
 }
 async function stopPrivateRealtime() {
   const channel = privateRealtimeChannel; privateRealtimeChannel = null;
@@ -465,8 +555,17 @@ async function startLoungePresence(session, profile) {
   channel.on("presence", { event: "sync" }, renderOnlineMembers);
   channel.on("presence", { event: "join" }, renderOnlineMembers);
   channel.on("presence", { event: "leave" }, renderOnlineMembers);
-  channel.on("postgres_changes", { event: "INSERT", schema: "public", table: "lounge_messages" }, (payload) => {
-    if (payload.new) displayIncomingMessage(payload.new);
+  channel.on("postgres_changes", { event: "INSERT", schema: "public", table: "lounge_messages" }, async (payload) => {
+    if (!payload.new) return;
+    displayIncomingMessage(payload.new);
+    if (!chatView.classList.contains("hidden") && !$("#group-chat-panel").classList.contains("hidden")) {
+      await markGroupChatRead();
+    } else {
+      await refreshUnreadCounters();
+    }
+  });
+  channel.on("postgres_changes", { event: "INSERT", schema: "public", table: "private_messages" }, async (payload) => {
+    if (payload.new?.sender_id !== currentUserId) await refreshUnreadCounters();
   });
   channel.subscribe(async (status, error) => {
     if (loungeChannel !== channel) return;
@@ -897,6 +996,9 @@ async function renderSession(session) {
       memberMessage.textContent = error?.message ?? "Kein Profil gefunden."; return;
     }
     currentProfile = profile; currentUserId = session.user.id;
+    setUnreadBadge("chat-nav-unread", 0);
+    setUnreadBadge("group-tab-unread", 0);
+    setUnreadBadge("private-tab-unread", 0);
     welcomeTitle.textContent = `Hallo, ${profile.display_name}`;
     if (profile.status === "approved") {
       $("#bottom-nav").classList.remove("hidden");
@@ -905,6 +1007,7 @@ async function renderSession(session) {
       loungeCard.classList.remove("hidden"); memberMessage.textContent = "";
       $("#open-admin-button").classList.toggle("hidden", profile.role !== "admin");
       await startLoungePresence(session, profile);
+      await refreshUnreadCounters();
     } else if (profile.status === "pending") {
       memberStatus.textContent = "Deine Registrierung wartet auf die Freigabe durch den Administrator.";
       memberMessage.textContent = "Du kannst die Lounge erst nach der Freischaltung betreten.";
@@ -943,7 +1046,7 @@ $("#open-admin-button").addEventListener("click", showAdminView);
 $("#open-chat-button").addEventListener("click", showChat);
 $("#back-to-lounge-button").addEventListener("click", showLounge);
 chatMessageForm.addEventListener("submit", sendChatMessage);
-$("#group-chat-tab").addEventListener("click", () => setMessageMode("group"));
+$("#group-chat-tab").addEventListener("click", () => { setMessageMode("group"); loadChatMessages(); });
 $("#private-chat-tab").addEventListener("click", () => setMessageMode("private"));
 $("#member-search").addEventListener("input", renderMemberSearch);
 $("#private-message-form").addEventListener("submit", sendPrivateMessage);
