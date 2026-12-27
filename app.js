@@ -890,7 +890,7 @@ function renderLudoTrack() {
   for (let c = 9; c <= 13; c++) lanes.set(`7-${c}`, "red");
   for (let r = 9; r <= 13; r++) lanes.set(`${r}-7`, "yellow");
   for (let c = 1; c <= 5; c++) lanes.set(`7-${c}`, "purple");
-  const safe = new Set(["2-7", "7-12", "12-7", "7-2"]);
+  const safe = new Set(["2-7", "7-12", "12-7", "7-2", "6-1", "1-8", "8-13", "13-6"]);
   for (let r = 0; r < 15; r++) {
     for (let c = 0; c < 15; c++) {
       const inTrack = (r >= 6 && r <= 8) || (c >= 6 && c <= 8);
