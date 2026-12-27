@@ -50,7 +50,9 @@ function showMember() {
   memberView.classList.remove("hidden");
 }
 function setActiveNav(name) {
-  document.querySelectorAll(".nav-item").forEach((item) => {
+  $("#open-admin-button").addEventListener("click", showAdminView);
+
+document.querySelectorAll(".nav-item").forEach((item) => {
     const active = item.dataset.nav === name;
     item.classList.toggle("active", active);
     if (active) item.setAttribute("aria-current", "page");
@@ -70,11 +72,18 @@ function showProfile() {
   $("#profile-view").classList.remove("hidden");
   $("#profile-display-name").textContent = currentProfile?.display_name || "Mitglied";
   $("#profile-member-status").textContent = statusLabel(currentProfile?.status);
+  $("#open-admin-button").classList.toggle("hidden", currentProfile?.role !== "admin" || currentProfile?.status !== "approved");
   setActiveNav("profile");
+}
+function showAdminView() {
+  if (currentProfile?.role !== "admin" || currentProfile?.status !== "approved") return;
+  hideMemberSections();
+  adminView.classList.remove("hidden");
+  setActiveNav("profile");
+  loadMembers();
 }
 function showLounge() {
   hideMemberSections();
-  if (currentProfile?.role === "admin") adminView.classList.remove("hidden");
   loungeCard.classList.remove("hidden");
   setActiveNav("home");
 }
@@ -656,7 +665,7 @@ async function renderSession(session) {
       setActiveNav("home");
       memberStatus.textContent = profile.role === "admin" ? "Administrator · Zugang freigeschaltet" : "Mitglied · Zugang freigeschaltet";
       loungeCard.classList.remove("hidden"); memberMessage.textContent = "";
-      if (profile.role === "admin") { adminView.classList.remove("hidden"); await loadMembers(); }
+      $("#open-admin-button").classList.toggle("hidden", profile.role !== "admin");
       await startLoungePresence(session, profile);
     } else if (profile.status === "pending") {
       memberStatus.textContent = "Deine Registrierung wartet auf die Freigabe durch den Administrator.";
