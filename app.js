@@ -112,11 +112,93 @@ function hideMemberSections() {
   gameView.classList.add("hidden");
   $("#profile-view").classList.add("hidden");
 }
+function renderProfileAvatar(path) {
+  const image = $("#profile-avatar-preview");
+  const placeholder = $("#profile-avatar-placeholder");
+  if (!image || !placeholder) return;
+  if (!path || !supabase) {
+    image.removeAttribute("src");
+    image.classList.add("hidden");
+    placeholder.classList.remove("hidden");
+    return;
+  }
+  const { data } = supabase.storage.from("profile-avatars").getPublicUrl(path);
+  image.src = `${data.publicUrl}${data.publicUrl.includes("?") ? "&" : "?"}v=${Date.now()}`;
+  image.classList.remove("hidden");
+  placeholder.classList.add("hidden");
+  image.onerror = () => {
+    image.removeAttribute("src");
+    image.classList.add("hidden");
+    placeholder.classList.remove("hidden");
+  };
+}
+
+async function saveProfileChanges() {
+  const button = $("#save-profile-button");
+  const status = $("#profile-edit-status");
+  const nameInput = $("#profile-name-input");
+  const avatarInput = $("#profile-avatar-input");
+  const displayName = nameInput.value.trim();
+  const file = avatarInput.files?.[0] || null;
+
+  if (!supabase || !currentUserId || !currentProfile) {
+    status.textContent = "Du bist nicht angemeldet.";
+    return;
+  }
+  if (displayName.length < 2 || displayName.length > 40) {
+    status.textContent = "Der Anzeigename muss zwischen 2 und 40 Zeichen lang sein.";
+    return;
+  }
+  if (file && !["image/jpeg", "image/png", "image/webp", "image/gif"].includes(file.type)) {
+    status.textContent = "Bitte wähle eine JPG-, PNG-, WEBP- oder GIF-Datei aus.";
+    return;
+  }
+  if (file && file.size > 5 * 1024 * 1024) {
+    status.textContent = "Das Profilbild darf maximal 5 MB groß sein.";
+    return;
+  }
+
+  button.disabled = true;
+  status.textContent = "Profil wird gespeichert …";
+  let newAvatarPath = currentProfile.avatar_path || null;
+  try {
+    if (file) {
+      const extension = ({ "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/gif": "gif" })[file.type];
+      const path = `${currentUserId}/avatar.${extension}`;
+      const { error: uploadError } = await supabase.storage
+        .from("profile-avatars")
+        .upload(path, file, { upsert: true, contentType: file.type, cacheControl: "3600" });
+      if (uploadError) throw uploadError;
+      newAvatarPath = path;
+    }
+
+    const { data, error } = await supabase.from("profiles")
+      .update({ display_name: displayName, avatar_path: newAvatarPath })
+      .eq("id", currentUserId)
+      .select("display_name, role, status, avatar_path")
+      .single();
+    if (error) throw error;
+
+    currentProfile = data;
+    welcomeTitle.textContent = `Hallo, ${data.display_name}`;
+    profileNameCache.set(currentUserId, data.display_name);
+    renderProfileAvatar(data.avatar_path);
+    avatarInput.value = "";
+    status.textContent = "Dein Profil wurde gespeichert.";
+  } catch (error) {
+    console.error("SARYA profile update failed:", error);
+    status.textContent = `Speichern fehlgeschlagen: ${error?.message || "Bitte erneut versuchen."}`;
+  } finally {
+    button.disabled = false;
+  }
+}
+
 function showProfile() {
   hideMemberSections();
   $("#profile-view").classList.remove("hidden");
-  $("#profile-display-name").textContent = currentProfile?.display_name || "Mitglied";
+  $("#profile-name-input").value = currentProfile?.display_name || "";
   $("#profile-member-status").textContent = statusLabel(currentProfile?.status);
+  renderProfileAvatar(currentProfile?.avatar_path || null);
   $("#open-admin-button").classList.toggle("hidden", currentProfile?.role !== "admin" || currentProfile?.status !== "approved");
   setActiveNav("profile");
 }
@@ -1066,7 +1148,7 @@ async function renderSession(session) {
     adminView.classList.add("hidden"); loungeCard.classList.add("hidden");
     chatView.classList.add("hidden"); videoView.classList.add("hidden");
     const { data: profile, error } = await supabase.from("profiles")
-      .select("display_name, role, status").eq("id", session.user.id).single();
+      .select("display_name, role, status, avatar_path").eq("id", session.user.id).single();
     if (error || !profile) {
       currentProfile = null; memberStatus.textContent = "Dein Profil konnte nicht geladen werden.";
       memberMessage.textContent = error?.message ?? "Kein Profil gefunden."; return;
@@ -1157,6 +1239,7 @@ document.querySelectorAll(".nav-item").forEach((item) => {
     else if (destination === "profile") showProfile();
   });
 });
+$("#save-profile-button").addEventListener("click", saveProfileChanges);
 $("#logout-button").addEventListener("click", async () => {
   await leaveVideoRoom(); await stopLoungePresence();
   if (supabase) await supabase.auth.signOut();
