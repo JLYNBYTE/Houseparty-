@@ -84,3 +84,7 @@ button.secondary{background:#33283d;color:#f7f3ff;border:1px solid #594766}
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 footer{text-align:center;color:#a094aa;font-size:.75rem;margin:25px 0}
 @media(max-width:420px){.panel{padding:19px}.member-card{align-items:flex-start;flex-direction:column}.member-actions{justify-content:flex-start}.stats-grid{gap:6px}.stat-card{padding:11px 8px}.lounge-card{padding:16px}.lounge-header{align-items:flex-start}.chat-view,.video-view{padding:14px}.chat-header,.video-header{gap:8px}.chat-header h3,.video-header h3{font-size:.95rem}.chat-composer{gap:6px}.chat-composer button{padding:12px 10px}.chat-bubble{max-width:90%}.video-grid{grid-template-columns:1fr}.video-controls{grid-template-columns:1fr}}
+
+.camera-select-label{display:flex;flex-direction:column;gap:6px;color:#cbb6df;font-size:.78rem;grid-column:1/-1}
+.video-controls .camera-select-label select{width:100%;margin:0;padding:12px 10px;border:1px solid #594766;border-radius:10px;background:#21182b;color:#f7f3ff;font:inherit;font-size:.88rem}
+.camera-select-label.hidden{display:none}

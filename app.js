@@ -314,7 +314,7 @@ async function joinVideoRoom() {
       videoGrid.replaceChildren(); videoTiles.clear(); livekitRoom = null;
       videoJoinButton.disabled = false; videoJoinButton.classList.remove("hidden");
       videoLeaveButton.classList.add("hidden"); videoMicButton.classList.add("hidden"); videoCameraButton.classList.add("hidden");
-      $("#video-switch-camera-button").classList.add("hidden");
+      $("#video-switch-camera-wrap").classList.add("hidden");
       setVideoStatus("Videochat-Verbindung beendet.");
     });
     await room.connect(data.serverUrl, data.token);
@@ -339,8 +339,8 @@ async function joinVideoRoom() {
     micEnabled = true; cameraEnabled = true;
     videoJoinButton.classList.add("hidden"); videoJoinButton.disabled = false;
     videoLeaveButton.classList.remove("hidden"); videoMicButton.classList.remove("hidden"); videoCameraButton.classList.remove("hidden");
-    $("#video-switch-camera-button").classList.remove("hidden");
-    $("#video-switch-camera-button").textContent = "🔄 Rückkamera verwenden";
+    $("#video-switch-camera-wrap").classList.remove("hidden");
+    $("#video-switch-camera-button").value = "user";
     videoMicButton.textContent = "🎙️ Mikrofon ausschalten";
     videoCameraButton.textContent = "📷 Kamera ausschalten";
     setVideoStatus("Du bist im SARYA-Videochat.");
@@ -355,7 +355,7 @@ async function leaveVideoRoom() {
   else {
     videoJoinButton.disabled = false; videoJoinButton.classList.remove("hidden");
     videoLeaveButton.classList.add("hidden"); videoMicButton.classList.add("hidden"); videoCameraButton.classList.add("hidden");
-    $("#video-switch-camera-button").classList.add("hidden");
+    $("#video-switch-camera-wrap").classList.add("hidden");
   }
   videoGrid.replaceChildren(); videoTiles.clear();
 }
@@ -411,6 +411,7 @@ async function toggleVideoCamera() {
 async function switchVideoCamera() {
   if (!livekitRoom || !cameraEnabled) {
     setVideoStatus("Schalte zuerst die Kamera ein.");
+    $("#video-switch-camera-button").value = cameraFacingMode;
     return;
   }
 
@@ -419,30 +420,24 @@ async function switchVideoCamera() {
 
   if (!publication?.track) {
     setVideoStatus("Der lokale Kamerastream ist nicht verfügbar.");
+    $("#video-switch-camera-button").value = cameraFacingMode;
     return;
   }
 
-  const nextFacingMode = cameraFacingMode === "user" ? "environment" : "user";
-  const switchButton = $("#video-switch-camera-button");
-  if (switchButton) switchButton.disabled = true;
+  const select = $("#video-switch-camera-button");
+  const nextFacingMode = select.value;
+  select.disabled = true;
 
   try {
     await publication.track.restartTrack({ facingMode: nextFacingMode });
     cameraFacingMode = nextFacingMode;
-
-    const label = cameraFacingMode === "user" ? "Frontkamera" : "Rückkamera";
-    setVideoStatus(`${label} ist aktiv.`);
-    if (switchButton) {
-      switchButton.textContent = cameraFacingMode === "user"
-        ? "🔄 Rückkamera verwenden"
-        : "🔄 Frontkamera verwenden";
-    }
-
+    setVideoStatus(cameraFacingMode === "user" ? "Frontkamera (Selfie) ist aktiv." : "Rückkamera ist aktiv.");
     attachVideo(publication.track, livekitRoom.localParticipant, true);
   } catch (error) {
+    select.value = cameraFacingMode;
     setVideoStatus(`Kamera konnte nicht gewechselt werden: ${error.message}`);
   } finally {
-    if (switchButton) switchButton.disabled = false;
+    select.disabled = false;
   }
 }
 
@@ -502,7 +497,7 @@ videoJoinButton.addEventListener("click", joinVideoRoom);
 videoLeaveButton.addEventListener("click", leaveVideoRoom);
 videoMicButton.addEventListener("click", toggleVideoMic);
 videoCameraButton.addEventListener("click", toggleVideoCamera);
-$("#video-switch-camera-button").addEventListener("click", switchVideoCamera);
+$("#video-switch-camera-button").addEventListener("change", switchVideoCamera);
 
 if (supabase) {
   const { data: { session } } = await supabase.auth.getSession();
