@@ -44,14 +44,13 @@ function showLogin(message = "") {
   currentUserId = null;
   renderedMessageIds.clear();
   profileNameCache.clear();
+  activePrivateConversationId = null; activePrivatePartner = null; privateRenderedIds.clear();
 }
 function showMember() {
   loginView.classList.add("hidden");
   memberView.classList.remove("hidden");
 }
 function setActiveNav(name) {
-  $("#open-admin-button").addEventListener("click", showAdminView);
-
 document.querySelectorAll(".nav-item").forEach((item) => {
     const active = item.dataset.nav === name;
     item.classList.toggle("active", active);
@@ -91,6 +90,7 @@ function showChat() {
   hideMemberSections();
   chatView.classList.remove("hidden");
   setActiveNav("chat");
+  setMessageMode("group");
   loadChatMessages();
 }
 function showVideo() {
@@ -148,6 +148,7 @@ function renderOnlineMembers() {
   }
 }
 async function stopLoungePresence() {
+  await stopPrivateRealtime();
   const channel = loungeChannel; loungeChannel = null;
   if (channel && supabase) {
     try { await channel.untrack(); } catch (_) {}
@@ -216,6 +217,194 @@ async function sendChatMessage(event) {
   chatInput.value = ""; chatMessageStatus.textContent = "";
   await displayIncomingMessage(data); chatInput.focus();
 }
+
+/* SARYA private 1:1 messages. Database tables and RLS are created by the companion SQL file. */
+let approvedMembers = [];
+let privateConversations = [];
+let activePrivateConversationId = null;
+let activePrivatePartner = null;
+let privateRealtimeChannel = null;
+let privateRenderedIds = new Set();
+
+function setMessageMode(mode) {
+  const group = mode === "group";
+  $("#group-chat-tab").classList.toggle("active", group);
+  $("#private-chat-tab").classList.toggle("active", !group);
+  $("#group-chat-tab").setAttribute("aria-selected", String(group));
+  $("#private-chat-tab").setAttribute("aria-selected", String(!group));
+  $("#group-chat-panel").classList.toggle("hidden", !group);
+  $("#private-chat-panel").classList.toggle("hidden", group);
+  if (!group) loadPrivateInbox();
+}
+function renderPrivateMessage(message, senderName) {
+  if (!message || privateRenderedIds.has(String(message.id))) return;
+  privateRenderedIds.add(String(message.id));
+  const row = document.createElement("article"), bubble = document.createElement("div");
+  row.className = message.sender_id === currentUserId ? "chat-message own" : "chat-message";
+  bubble.className = "chat-bubble";
+  const sender = document.createElement("strong");
+  sender.className = "chat-sender";
+  sender.textContent = message.sender_id === currentUserId ? `${senderName} (Du)` : senderName;
+  const body = document.createElement("p");
+  body.className = "chat-body"; body.textContent = message.body;
+  const time = document.createElement("time");
+  time.className = "chat-time"; time.dateTime = message.created_at; time.textContent = timeLabel(message.created_at);
+  bubble.append(sender, body, time); row.append(bubble); $("#private-messages").append(row);
+  $("#private-messages").scrollTop = $("#private-messages").scrollHeight;
+}
+async function loadApprovedMembers() {
+  const box = $("#member-search-results");
+  const { data, error } = await supabase.from("profiles")
+    .select("id, display_name").eq("status", "approved").order("display_name");
+  if (error) { box.innerHTML = ""; const p = document.createElement("p"); p.className = "muted"; p.textContent = `Mitglieder konnten nicht geladen werden: ${error.message}`; box.append(p); return; }
+  approvedMembers = (data || []).filter(p => p.id !== currentUserId);
+  renderMemberSearch();
+}
+function renderMemberSearch() {
+  const box = $("#member-search-results"), term = $("#member-search").value.trim().toLocaleLowerCase("de");
+  box.replaceChildren();
+  const matches = approvedMembers.filter(p => (p.display_name || "").toLocaleLowerCase("de").includes(term)).slice(0, 30);
+  if (!matches.length) { const p = document.createElement("p"); p.className = "muted"; p.textContent = term ? "Kein freigeschaltetes Mitglied gefunden." : "Keine weiteren freigeschalteten Mitglieder."; box.append(p); return; }
+  for (const person of matches) box.append(makePrivatePersonButton(person, "Neue private Nachricht starten"));
+}
+function makePrivatePersonButton(person, subtitle, unread = 0, conversationId = null) {
+  const button = document.createElement("button"); button.type = "button"; button.className = "private-person";
+  const avatar = document.createElement("span"); avatar.className = "private-avatar"; avatar.textContent = (person.display_name || "?").trim().charAt(0).toLocaleUpperCase("de");
+  const copy = document.createElement("span"); copy.className = "private-person-copy";
+  const name = document.createElement("strong"); name.textContent = person.display_name || "Mitglied";
+  const detail = document.createElement("span"); detail.textContent = subtitle;
+  copy.append(name, detail); button.append(avatar, copy);
+  if (unread > 0) { const badge = document.createElement("span"); badge.className = "private-unread"; badge.textContent = unread > 99 ? "99+" : String(unread); button.append(badge); }
+  button.addEventListener("click", () => openPrivateConversation(person, conversationId));
+  return button;
+}
+function pairFor(otherId) {
+  return [currentUserId, otherId].sort((a,b) => a.localeCompare(b));
+}
+async function getOrCreatePrivateConversation(person) {
+  const [a, b] = pairFor(person.id);
+  const { data: existing, error: findError } = await supabase.from("private_conversations")
+    .select("id, participant_a, participant_b, created_at").eq("participant_a", a).eq("participant_b", b).maybeSingle();
+  if (findError) throw findError;
+  if (existing) return existing;
+  const { data, error } = await supabase.from("private_conversations")
+    .insert({ participant_a: a, participant_b: b }).select("id, participant_a, participant_b, created_at").single();
+  if (error) {
+    // A concurrent first message may have created the unique pair. Re-read it.
+    const { data: raced, error: racedError } = await supabase.from("private_conversations")
+      .select("id, participant_a, participant_b, created_at").eq("participant_a", a).eq("participant_b", b).maybeSingle();
+    if (racedError || !raced) throw error;
+    return raced;
+  }
+  return data;
+}
+async function markPrivateConversationRead(conversationId) {
+  const { error } = await supabase.from("private_conversation_reads").upsert({
+    conversation_id: conversationId, user_id: currentUserId, last_read_at: new Date().toISOString()
+  }, { onConflict: "conversation_id,user_id" });
+  if (error) console.warn("SARYA Lesestatus konnte nicht gespeichert werden:", error.message);
+}
+async function loadPrivateInbox() {
+  if (!supabase || !currentUserId) return;
+  const list = $("#private-conversation-list"), status = $("#private-list-status");
+  status.textContent = "Unterhaltungen werden geladen …";
+  await loadApprovedMembers();
+  const { data: conversations, error } = await supabase.from("private_conversations")
+    .select("id, participant_a, participant_b, created_at").order("created_at", { ascending: false });
+  if (error) { status.textContent = `Unterhaltungen konnten nicht geladen werden: ${error.message}`; return; }
+  privateConversations = conversations || [];
+  list.replaceChildren();
+  if (!privateConversations.length) {
+    const p = document.createElement("p"); p.className = "muted"; p.textContent = "Noch keine privaten Unterhaltungen. Suche oben ein Mitglied, um zu schreiben."; list.append(p);
+    status.textContent = ""; return;
+  }
+  const ids = privateConversations.map(c => c.id);
+  const { data: reads } = await supabase.from("private_conversation_reads").select("conversation_id,last_read_at").eq("user_id", currentUserId).in("conversation_id", ids);
+  const readMap = new Map((reads || []).map(r => [r.conversation_id, r.last_read_at]));
+  const { data: messages, error: msgError } = await supabase.from("private_messages")
+    .select("id, conversation_id, sender_id, body, created_at").in("conversation_id", ids)
+    .order("created_at", { ascending: false }).limit(500);
+  if (msgError) { status.textContent = `Nachrichtenübersicht konnte nicht geladen werden: ${msgError.message}`; return; }
+  const latest = new Map(), unread = new Map();
+  for (const message of messages || []) {
+    if (!latest.has(message.conversation_id)) latest.set(message.conversation_id, message);
+    const readAt = readMap.get(message.conversation_id);
+    if (message.sender_id !== currentUserId && (!readAt || new Date(message.created_at) > new Date(readAt)))
+      unread.set(message.conversation_id, (unread.get(message.conversation_id) || 0) + 1);
+  }
+  for (const conversation of privateConversations) {
+    const partnerId = conversation.participant_a === currentUserId ? conversation.participant_b : conversation.participant_a;
+    const person = approvedMembers.find(p => p.id === partnerId);
+    if (!person) continue;
+    const last = latest.get(conversation.id);
+    const subtitle = last ? `${last.sender_id === currentUserId ? "Du: " : ""}${last.body.slice(0, 65)} · ${timeLabel(last.created_at)}` : "Noch keine Nachrichten";
+    const button = makePrivatePersonButton(person, subtitle, unread.get(conversation.id) || 0, conversation.id);
+    list.append(button);
+  }
+  status.textContent = "";
+}
+async function stopPrivateRealtime() {
+  const channel = privateRealtimeChannel; privateRealtimeChannel = null;
+  if (channel && supabase) await supabase.removeChannel(channel);
+}
+async function openPrivateConversation(person, knownId = null) {
+  const status = $("#private-thread-status");
+  status.textContent = "Unterhaltung wird geöffnet …";
+  try {
+    const conversation = knownId ? privateConversations.find(c => c.id === knownId) : await getOrCreatePrivateConversation(person);
+    if (!conversation) throw new Error("Unterhaltung nicht gefunden.");
+    activePrivateConversationId = conversation.id; activePrivatePartner = person;
+    $("#private-thread-name").textContent = person.display_name || "Mitglied";
+    $("#private-inbox-panel").classList.add("hidden");
+    $("#private-thread-panel").classList.remove("hidden");
+    $("#private-messages").replaceChildren(); privateRenderedIds.clear();
+    const { data, error } = await supabase.from("private_messages")
+      .select("id, conversation_id, sender_id, body, created_at").eq("conversation_id", conversation.id)
+      .order("created_at", { ascending: true }).limit(300);
+    if (error) throw error;
+    for (const message of data || []) renderPrivateMessage(message,
+      message.sender_id === currentUserId ? currentProfile.display_name : person.display_name);
+    await markPrivateConversationRead(conversation.id);
+    await stopPrivateRealtime();
+    const channel = supabase.channel(`sarya-private-${conversation.id}`);
+    privateRealtimeChannel = channel;
+    channel.on("postgres_changes", { event: "INSERT", schema: "public", table: "private_messages", filter: `conversation_id=eq.${conversation.id}` }, async payload => {
+      if (privateRealtimeChannel !== channel || !payload.new) return;
+      renderPrivateMessage(payload.new, payload.new.sender_id === currentUserId ? currentProfile.display_name : person.display_name);
+      if (payload.new.sender_id !== currentUserId) await markPrivateConversationRead(conversation.id);
+    });
+    channel.subscribe((state) => {
+      if (privateRealtimeChannel === channel && state === "CHANNEL_ERROR") status.textContent = "Echtzeitverbindung fehlgeschlagen. Nachrichten können nach erneutem Öffnen geladen werden.";
+    });
+    status.textContent = "";
+  } catch (error) {
+    status.textContent = `Private Unterhaltung konnte nicht geöffnet werden: ${error.message}`;
+  }
+}
+async function sendPrivateMessage(event) {
+  event.preventDefault();
+  if (!activePrivateConversationId || !currentUserId) return;
+  const input = $("#private-message-input"), button = $("#private-send-button"), body = input.value.trim();
+  if (!body) return;
+  if (body.length > 1000) { $("#private-thread-status").textContent = "Eine Nachricht darf höchstens 1.000 Zeichen enthalten."; return; }
+  button.disabled = true; $("#private-thread-status").textContent = "Nachricht wird gesendet …";
+  const { data, error } = await supabase.from("private_messages")
+    .insert({ conversation_id: activePrivateConversationId, sender_id: currentUserId, body })
+    .select("id, conversation_id, sender_id, body, created_at").single();
+  button.disabled = false;
+  if (error) { $("#private-thread-status").textContent = `Nachricht konnte nicht gesendet werden: ${error.message}`; return; }
+  input.value = ""; renderPrivateMessage(data, currentProfile.display_name);
+  await markPrivateConversationRead(activePrivateConversationId);
+  $("#private-thread-status").textContent = ""; input.focus();
+}
+async function closePrivateConversation() {
+  await stopPrivateRealtime();
+  activePrivateConversationId = null; activePrivatePartner = null;
+  $("#private-thread-panel").classList.add("hidden");
+  $("#private-inbox-panel").classList.remove("hidden");
+  await loadPrivateInbox();
+}
+
 async function startLoungePresence(session, profile) {
   await stopLoungePresence();
   if (!supabase || !session?.user?.id || profile?.status !== "approved") return;
@@ -701,9 +890,15 @@ $("#logout-button").addEventListener("click", async () => {
   showLogin("Du wurdest abgemeldet.");
 });
 $("#refresh-members").addEventListener("click", loadMembers);
+$("#open-admin-button").addEventListener("click", showAdminView);
 $("#open-chat-button").addEventListener("click", showChat);
 $("#back-to-lounge-button").addEventListener("click", showLounge);
 chatMessageForm.addEventListener("submit", sendChatMessage);
+$("#group-chat-tab").addEventListener("click", () => setMessageMode("group"));
+$("#private-chat-tab").addEventListener("click", () => setMessageMode("private"));
+$("#member-search").addEventListener("input", renderMemberSearch);
+$("#private-message-form").addEventListener("submit", sendPrivateMessage);
+$("#private-back-button").addEventListener("click", closePrivateConversation);
 $("#open-video-button").addEventListener("click", showVideo);
 $("#back-from-video-button").addEventListener("click", showLounge);
 videoJoinButton.addEventListener("click", joinVideoRoom);

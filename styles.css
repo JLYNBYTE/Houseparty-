@@ -126,3 +126,25 @@ body{padding-bottom:calc(88px + env(safe-area-inset-bottom))}
 /* Persistent active state for the selected bottom-navigation destination */
 .nav-item.active{color:#c8ff78;background:#3b2a4b;border:1px solid #a87cff;box-shadow:0 0 0 1px #a87cff55,inset 0 0 20px #a87cff24,0 0 16px #a87cff24}
 .nav-item.active .nav-icon{filter:drop-shadow(0 0 5px #c8ff78)}
+
+/* SARYA private messages */
+.message-tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:16px 0}
+.message-tab{margin:0;padding:11px 8px;background:#211a2b;color:#b9aec5;border:1px solid #51405d;border-radius:12px;font-size:.82rem}
+.message-tab.active{background:#342743;color:#c8ff78;border-color:#a87cff;box-shadow:0 0 0 1px #a87cff44}
+.private-chat-layout{display:grid;gap:14px}
+.private-inbox-panel,.private-thread-panel{min-width:0}
+.private-inbox-panel>label{margin-top:8px}
+.private-section-title{font-size:.9rem;margin:20px 0 9px}
+.private-list{display:grid;gap:8px;margin-top:9px}
+.private-person{display:flex;align-items:center;gap:10px;width:100%;margin:0;padding:11px;text-align:left;background:#211a2b;color:#f7f3ff;border:1px solid #51405d;border-radius:12px}
+.private-person:hover,.private-person:focus-visible{border-color:#a87cff}
+.private-avatar{display:grid;place-items:center;flex:none;width:38px;height:38px;border-radius:50%;background:linear-gradient(135deg,#604477,#30213d);font-weight:800}
+.private-person-copy{display:grid;gap:3px;min-width:0;flex:1}
+.private-person-copy strong{overflow-wrap:anywhere;font-size:.88rem}
+.private-person-copy span{color:#b9aec5;font-size:.72rem;overflow-wrap:anywhere}
+.private-unread{flex:none;padding:3px 7px;border-radius:999px;background:#b6ff62;color:#171020;font-size:.7rem;font-weight:900}
+.private-thread-header{display:flex;align-items:center;gap:10px;padding-bottom:12px;border-bottom:1px solid #382b43}
+.private-thread-header strong{min-width:0;overflow-wrap:anywhere}
+.private-thread-header button{flex:none}
+.private-thread-panel .chat-messages{height:min(48vh,430px)}
+@media(min-width:650px){.private-chat-layout{grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr)}}
