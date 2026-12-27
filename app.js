@@ -1162,6 +1162,65 @@ $("#logout-button").addEventListener("click", async () => {
   if (supabase) await supabase.auth.signOut();
   showLogin("Du wurdest abgemeldet.");
 });
+
+// Permanently delete the signed-in account through the protected Supabase Edge Function.
+$("#delete-account-button").addEventListener("click", async () => {
+  const button = $("#delete-account-button");
+  const status = $("#delete-account-status");
+  if (!supabase || !currentUserId) {
+    status.textContent = "Du bist nicht angemeldet.";
+    return;
+  }
+
+  const firstConfirmation = window.confirm(
+    "Möchtest du dein SARYA-Konto wirklich endgültig löschen? Dein Profil wird anonymisiert. Gruppen- und Privatnachrichten bleiben erhalten."
+  );
+  if (!firstConfirmation) return;
+
+  const typedConfirmation = window.prompt(
+    "Zur Bestätigung bitte genau LÖSCHEN eingeben."
+  );
+  if (typedConfirmation !== "LÖSCHEN") {
+    status.textContent = "Die Kontolöschung wurde nicht bestätigt.";
+    return;
+  }
+
+  button.disabled = true;
+  status.textContent = "Dein Konto wird sicher gelöscht …";
+
+  try {
+    await leaveVideoRoom();
+    await stopLoungePresence();
+
+    // Keep this slug exactly as deployed in the Supabase dashboard.
+    const { data, error } = await supabase.functions.invoke("Delete-Account-", {
+      method: "POST",
+    });
+
+    if (error) {
+      let detail = error.message || "Unbekannter Fehler.";
+      try {
+        const context = error.context;
+        if (context && typeof context.json === "function") {
+          const payload = await context.json();
+          if (payload?.error) detail = payload.error;
+        }
+      } catch (_) {}
+      throw new Error(detail);
+    }
+
+    if (!data?.success) {
+      throw new Error(data?.error || "Die Löschung wurde vom Server nicht bestätigt.");
+    }
+
+    await supabase.auth.signOut({ scope: "local" });
+    showLogin("Dein Konto wurde gelöscht. Deine Nachrichten bleiben anonymisiert erhalten.");
+  } catch (error) {
+    console.error("SARYA account deletion failed:", error);
+    status.textContent = `Kontolöschung fehlgeschlagen: ${error?.message || "Bitte später erneut versuchen."}`;
+    button.disabled = false;
+  }
+});
 $("#create-invite-button").addEventListener("click", async () => {
   const button = $("#create-invite-button"), output = $("#invite-code-output");
   if (!supabase || currentProfile?.role !== "admin" || currentProfile?.status !== "approved") return;

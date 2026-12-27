@@ -165,3 +165,11 @@ body{padding-bottom:calc(88px + env(safe-area-inset-bottom))}
 #show-signup-button{width:100%;margin-top:12px}
 .invite-admin-panel button{margin-top:8px}
 #invite-code-output{overflow-wrap:anywhere;color:#c8ff78}
+
+
+/* SARYA account deletion */
+.profile-delete-area{margin-top:24px;padding-top:18px;border-top:1px solid #51405d}
+.profile-delete-warning{margin:0;color:#b9aec5;font-size:.78rem;line-height:1.5}
+.profile-delete-button{width:100%;margin-top:12px;background:#4b2937;color:#ffe7ed;border:1px solid #875064}
+.profile-delete-button:focus-visible{outline:2px solid #ff9db5;outline-offset:3px}
+#delete-account-status{overflow-wrap:anywhere}
