@@ -187,3 +187,11 @@ body{padding-bottom:calc(88px + env(safe-area-inset-bottom))}
 #save-profile-button{width:100%;margin-top:12px}
 #profile-edit-status{margin-top:8px;overflow-wrap:anywhere}
 @media(max-width:380px){.profile-edit-layout{grid-template-columns:1fr}.profile-avatar-wrap{width:76px;height:76px}}
+
+/* Profilbilder in Online-Liste und Nachrichten */
+.online-avatar,.private-avatar,.chat-message-avatar{overflow:hidden}
+.online-avatar img,.private-avatar img,.chat-message-avatar img{display:block;width:100%;height:100%;object-fit:cover;border-radius:inherit}
+.chat-message{align-items:flex-end;gap:7px}
+.chat-message.own{flex-direction:row-reverse}
+.chat-message-avatar{display:grid;place-items:center;flex:none;width:30px;height:30px;border-radius:50%;background:linear-gradient(135deg,#8060a0,#34213f);border:1px solid #9a7ab4;color:#fff;font-size:.7rem;font-weight:800}
+.chat-message-content{min-width:0;max-width:calc(100% - 38px)}
