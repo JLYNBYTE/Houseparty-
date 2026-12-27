@@ -36,6 +36,7 @@ function showLogin(message = "") {
   memberView.classList.add("hidden");
   chatView.classList.add("hidden");
   videoView.classList.add("hidden");
+  $("#game-view").classList.add("hidden");
   loginMessage.textContent = message;
   currentProfile = null;
   currentUserId = null;
@@ -46,17 +47,20 @@ function showMember() { loginView.classList.add("hidden"); memberView.classList.
 function showLounge() {
   chatView.classList.add("hidden");
   videoView.classList.add("hidden");
+  $("#game-view").classList.add("hidden");
   loungeCard.classList.remove("hidden");
 }
 function showChat() {
   loungeCard.classList.add("hidden");
   videoView.classList.add("hidden");
+  $("#game-view").classList.add("hidden");
   chatView.classList.remove("hidden");
   loadChatMessages();
 }
 function showVideo() {
   loungeCard.classList.add("hidden");
   chatView.classList.add("hidden");
+  $("#game-view").classList.add("hidden");
   videoView.classList.remove("hidden");
 }
 function statusLabel(status) {
@@ -441,6 +445,182 @@ async function switchVideoCamera() {
   }
 }
 
+
+/* SARYA game: "Wer bin ich?" */
+const gameView = $("#game-view");
+const gameStatus = $("#game-status");
+let currentGameRoomId = null;
+let currentGameState = null;
+let currentGameIsHost = false;
+let gameRefreshTimer = null;
+const gameWordBank = {
+  "Prominente": ["Taylor Swift", "Dwayne Johnson", "Beyoncé", "Ed Sheeran", "Rihanna", "Keanu Reeves", "Adele", "Leonardo DiCaprio", "Helene Fischer", "Tom Holland", "Shakira", "Chris Hemsworth", "Lady Gaga", "Eminem", "Zendaya", "Harry Styles"],
+  "Filme": ["Titanic", "Avatar", "Der König der Löwen", "Harry Potter", "Jurassic Park", "Findet Nemo", "Fluch der Karibik", "Kevin allein zu Haus", "Barbie", "Inception", "Frozen", "Shrek"],
+  "Serien": ["Friends", "Game of Thrones", "Breaking Bad", "Haus des Geldes", "Stranger Things", "The Simpsons", "The Office", "Wednesday", "The Big Bang Theory", "Squid Game"],
+  "Tiere": ["Elefant", "Pinguin", "Giraffe", "Känguru", "Delfin", "Faultier", "Krokodil", "Eule", "Koala", "Flamingo", "Waschbär", "Löwe", "Fledermaus", "Schildkröte"],
+  "Gegenstände": ["Staubsauger", "Zahnbürste", "Regenschirm", "Mikrowelle", "Sonnenbrille", "Fernbedienung", "Kopfhörer", "Kühlschrank", "Schlüssel", "Toaster", "Schlafsack", "Koffer", "Taschenlampe", "Föhn"]
+};
+
+function setGameStatus(message) { if (gameStatus) gameStatus.textContent = message; }
+function showGame() {
+  loungeCard.classList.add("hidden"); chatView.classList.add("hidden"); videoView.classList.add("hidden");
+  gameView.classList.remove("hidden");
+  if (currentGameRoomId) refreshGameState();
+}
+function stopGameRefresh() {
+  if (gameRefreshTimer) clearInterval(gameRefreshTimer);
+  gameRefreshTimer = null;
+}
+function startGameRefresh() {
+  stopGameRefresh();
+  gameRefreshTimer = setInterval(() => { if (!gameView.classList.contains("hidden") && currentGameRoomId) refreshGameState(true); }, 5000);
+}
+function gameErrorMessage(error) {
+  const message = error?.message || String(error || "Unbekannter Fehler");
+  if (/Freigeschaltete Anmeldung|approved|Anmeldung erforderlich/i.test(message)) return "Bitte melde dich mit einem freigeschalteten Mitgliedskonto an.";
+  return message;
+}
+function extractRoomId(data) {
+  if (typeof data === "string") return data;
+  if (data?.room_id) return data.room_id;
+  if (data?.id) return data.id;
+  if (data?.data && typeof data.data === "string") return data.data;
+  return null;
+}
+function renderGamePlayers(players, currentTurn) {
+  const hostControls = $("#game-host-controls");
+  hostControls.classList.toggle("hidden", !currentGameIsHost || currentGameState?.status !== "waiting");
+  const container = $("#game-players"); container.replaceChildren();
+  if (!players?.length) { container.textContent = "Noch keine Spieler im Raum."; return; }
+  for (const player of players) {
+    const row = document.createElement("div"); row.className = "game-player";
+    if (player.turn_order === currentTurn && currentGameState?.status === "active") row.classList.add("is-current");
+    const name = document.createElement("strong"); name.textContent = `${player.display_name || "Mitglied"}${player.user_id === currentUserId ? " (Du)" : ""}`;
+    const state = document.createElement("span"); state.className = "game-player-state"; state.textContent = player.solved ? "Fertig" : (player.turn_order === currentTurn && currentGameState?.status === "active" ? "Am Zug" : `Platz ${player.turn_order}`);
+    const score = document.createElement("span"); score.className = "game-player-score"; score.textContent = `${Number(player.score || 0)} P.`;
+    row.append(name, state, score); container.append(row);
+  }
+}
+async function refreshGameState(silent = false) {
+  if (!supabase || !currentGameRoomId) return;
+  const { data, error } = await supabase.rpc("sarya_game_get_state", { p_room_id: currentGameRoomId });
+  if (error) { if (!silent) setGameStatus(`Spielstand konnte nicht geladen werden: ${gameErrorMessage(error)}`); return; }
+  currentGameState = data;
+  const { data: hostCheck, error: hostCheckError } = await supabase.rpc("sarya_game_is_host", { p_room_id: currentGameRoomId });
+  currentGameIsHost = !hostCheckError && hostCheck === true;
+  $("#game-lobby").classList.add("hidden"); $("#game-room-panel").classList.remove("hidden");
+  $("#game-room-code-display").textContent = currentGameRoomId;
+  renderGamePlayers(data.players || [], data.current_turn);
+  const myPlayer = (data.players || []).find(p => p.user_id === currentUserId);
+  const activePlayer = (data.players || []).find(p => p.turn_order === data.current_turn);
+  const isActive = data.status === "active";
+  $("#game-active-panel").classList.toggle("hidden", !isActive);
+  $("#game-finished-panel").classList.toggle("hidden", data.status !== "finished");
+  if (data.status === "waiting") setGameStatus("Warte auf weitere Spieler und den Spielstart durch den Spielleiter.");
+  else if (data.status === "finished") setGameStatus("Diese Spielrunde ist beendet.");
+  else setGameStatus("Das Spiel läuft. Die Übersicht aktualisiert sich automatisch.");
+  if (!isActive) return;
+  $("#game-current-player").textContent = activePlayer?.display_name || "Unbekannt";
+  const isMyTurn = activePlayer?.user_id === currentUserId;
+  $("#game-answer-panel").classList.toggle("hidden", !isMyTurn);
+  $("#game-your-word-panel").classList.add("hidden");
+  $("#game-visible-words").replaceChildren();
+  const { data: visibleData, error: visibleError } = await supabase.rpc("sarya_game_get_visible_words", { p_room_id: currentGameRoomId });
+  if (!visibleError) {
+    for (const item of (visibleData?.players || [])) {
+      const line = document.createElement("div"); line.className = "game-visible-word";
+      const who = document.createElement("strong"); who.textContent = `${item.display_name || "Mitglied"}: `;
+      line.append(who, document.createTextNode(item.word || "Begriff nicht verfügbar"));
+      $("#game-visible-words").append(line);
+    }
+  }
+  const { data: hintsData, error: hintsError } = await supabase.rpc("sarya_game_get_hints", { p_room_id: currentGameRoomId });
+  const hintsBox = $("#game-hints"); hintsBox.replaceChildren();
+  if (hintsError || !(hintsData?.hints || []).length) {
+    const empty = document.createElement("p"); empty.className = "muted"; empty.textContent = "Noch keine Hinweise."; hintsBox.append(empty);
+  } else {
+    for (const hint of hintsData.hints) {
+      const item = document.createElement("div"); item.className = "game-hint";
+      const sender = document.createElement("strong"); sender.textContent = `${hint.sender_name || "Mitglied"}: `;
+      item.append(sender, document.createTextNode(hint.hint)); hintsBox.append(item);
+    }
+  }
+  $("#game-hint-form").classList.toggle("hidden", isMyTurn);
+  if (!myPlayer) setGameStatus("Du bist nicht als Spieler in diesem Raum eingetragen.");
+}
+async function createGameRoom() {
+  const button = $("#game-create-room"); button.disabled = true;
+  const { data, error } = await supabase.rpc("sarya_game_create_room");
+  button.disabled = false;
+  if (error) { setGameStatus(`Spielraum konnte nicht erstellt werden: ${gameErrorMessage(error)}`); return; }
+  const roomId = extractRoomId(data);
+  if (!roomId) { setGameStatus("Spielraum wurde erstellt, aber die Raum-ID konnte nicht aus der Serverantwort gelesen werden. Bitte sende mir die Fehlermeldung/Antwort."); return; }
+  currentGameRoomId = roomId; $("#game-room-code").value = roomId;
+  await refreshGameState(); startGameRefresh();
+}
+async function joinGameRoom() {
+  const roomId = $("#game-room-code").value.trim();
+  if (!roomId) { setGameStatus("Bitte gib zuerst eine Spielraum-ID ein."); return; }
+  const button = $("#game-join-room"); button.disabled = true;
+  const { data, error } = await supabase.rpc("sarya_game_join_room", { p_room_id: roomId });
+  button.disabled = false;
+  if (error) { setGameStatus(`Beitritt fehlgeschlagen: ${gameErrorMessage(error)}`); return; }
+  currentGameRoomId = roomId;
+  await refreshGameState(); startGameRefresh();
+  setGameStatus(data?.message || "Du bist dem Spielraum beigetreten.");
+}
+async function assignWordsAndStart() {
+  if (!currentGameRoomId || !currentGameState?.players?.length) return;
+  const players = currentGameState.players;
+  const category = $("#game-category").value;
+  const source = [...gameWordBank[category]];
+  if (players.length > source.length) { setGameStatus(`Für diese Kategorie gibt es aktuell nur ${source.length} Begriffe. Wähle eine andere Kategorie.`); return; }
+  for (let i = source.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [source[i], source[j]] = [source[j], source[i]]; }
+  const assignments = players.map((player, index) => ({ player_id: player.player_id, word: source[index], category }));
+  const button = $("#game-assign-start"); button.disabled = true;
+  const { error: assignError } = await supabase.rpc("sarya_game_assign_words", { p_room_id: currentGameRoomId, p_assignments: assignments });
+  if (assignError) { button.disabled = false; setGameStatus(`Begriffe konnten nicht verteilt werden: ${gameErrorMessage(assignError)}`); return; }
+  const { error: startError } = await supabase.rpc("sarya_game_start_room", { p_room_id: currentGameRoomId });
+  button.disabled = false;
+  if (startError) { setGameStatus(`Begriffe wurden verteilt, aber der Start ist fehlgeschlagen: ${gameErrorMessage(startError)}`); return; }
+  await refreshGameState();
+}
+async function sendGameHint(event) {
+  event.preventDefault();
+  const input = $("#game-hint-input"), hint = input.value.trim();
+  if (!hint || !currentGameRoomId) return;
+  const { error } = await supabase.rpc("sarya_game_send_hint", { p_room_id: currentGameRoomId, p_hint: hint });
+  if (error) { setGameStatus(`Hinweis konnte nicht gesendet werden: ${gameErrorMessage(error)}`); return; }
+  input.value = ""; setGameStatus("Hinweis wurde an den aktiven Spieler gesendet."); await refreshGameState(true);
+}
+async function submitGameAnswer(event) {
+  event.preventDefault();
+  const answer = $("#game-answer").value.trim();
+  if (!answer || !currentGameRoomId) return;
+  const { data, error } = await supabase.rpc("sarya_game_submit_answer", { p_room_id: currentGameRoomId, p_answer: answer });
+  if (error) { setGameStatus(`Antwort konnte nicht geprüft werden: ${gameErrorMessage(error)}`); return; }
+  $("#game-answer").value = "";
+  setGameStatus(data?.message || (data?.correct ? "Richtig geraten!" : "Das war leider nicht richtig."));
+  await refreshGameState(true);
+}
+async function skipGameTurn() {
+  if (!currentGameRoomId || !window.confirm("Möchtest du den aktuellen Spieler wirklich überspringen?")) return;
+  const { data, error } = await supabase.rpc("sarya_game_skip_turn", { p_room_id: currentGameRoomId });
+  if (error) { setGameStatus(`Spieler konnte nicht übersprungen werden: ${gameErrorMessage(error)}`); return; }
+  setGameStatus(data?.message || "Der Spieler wurde übersprungen."); await refreshGameState(true);
+}
+async function endGameRoom() {
+  if (!currentGameRoomId || !window.confirm("Möchtest du das Spiel wirklich beenden?")) return;
+  const { data, error } = await supabase.rpc("sarya_game_end_room", { p_room_id: currentGameRoomId });
+  if (error) { setGameStatus(`Spiel konnte nicht beendet werden: ${gameErrorMessage(error)}`); return; }
+  setGameStatus(data?.message || "Spiel beendet."); await refreshGameState(true);
+}
+function leaveGameRoom() {
+  stopGameRefresh(); currentGameRoomId = null; currentGameState = null; currentGameIsHost = false;
+  $("#game-room-panel").classList.add("hidden"); $("#game-lobby").classList.remove("hidden");
+  $("#game-room-code").value = ""; setGameStatus("Du hast die lokale Spielansicht verlassen. Der Spielraum bleibt bestehen."); showLounge();
+}
+
 async function renderSession(session) {
   if (loadingSession) return;
   loadingSession = true;
@@ -498,6 +678,24 @@ videoLeaveButton.addEventListener("click", leaveVideoRoom);
 videoMicButton.addEventListener("click", toggleVideoMic);
 videoCameraButton.addEventListener("click", toggleVideoCamera);
 $("#video-switch-camera-button").addEventListener("change", switchVideoCamera);
+
+
+$("#open-game-button").addEventListener("click", showGame);
+$("#back-from-game-button").addEventListener("click", showLounge);
+$("#game-create-room").addEventListener("click", createGameRoom);
+$("#game-join-room").addEventListener("click", joinGameRoom);
+$("#game-refresh").addEventListener("click", () => refreshGameState());
+$("#game-assign-start").addEventListener("click", assignWordsAndStart);
+$("#game-hint-form").addEventListener("submit", sendGameHint);
+$("#game-answer-form").addEventListener("submit", submitGameAnswer);
+$("#game-skip").addEventListener("click", skipGameTurn);
+$("#game-end").addEventListener("click", endGameRoom);
+$("#game-leave-room").addEventListener("click", leaveGameRoom);
+$("#game-copy-room").addEventListener("click", async () => {
+  if (!currentGameRoomId) return;
+  try { await navigator.clipboard.writeText(currentGameRoomId); setGameStatus("Raum-ID wurde kopiert."); }
+  catch (_) { setGameStatus(`Raum-ID zum Kopieren: ${currentGameRoomId}`); }
+});
 
 if (supabase) {
   const { data: { session } } = await supabase.auth.getSession();

@@ -42,8 +42,62 @@
         <div class="online-heading"><h3>Wer ist gerade dabei?</h3><span class="online-count"><span id="online-count">0</span> online</span></div>
         <div id="online-members" class="online-members" aria-live="polite"><p class="online-empty">Online-Status wird geladen …</p></div>
         <button id="open-chat-button" class="chat-open-button" type="button">💬 Gemeinsamen Chat öffnen</button>
+        <button id="open-game-button" class="game-open-button" type="button">🎭 Wer bin ich? spielen</button>
         <button id="open-video-button" class="video-open-button" type="button">📹 Videochat betreten</button>
         <p class="lounge-note">Tauscht euch direkt mit der SARYA-Crew aus. Nachrichten bleiben gespeichert.</p>
+      </section>
+
+      <section id="game-view" class="game-view hidden" aria-labelledby="game-title">
+        <div class="game-header">
+          <button id="back-from-game-button" class="small-button secondary" type="button">← Lounge</button>
+          <div><p class="eyebrow">SARYA GAME NIGHT</p><h3 id="game-title">🎭 Wer bin ich?</h3></div>
+          <span class="chat-live-label"><span class="online-live-dot"></span> Crew-Spiel</span>
+        </div>
+        <p id="game-status" class="game-status" role="status">Erstelle einen Spielraum oder tritt einem bestehenden Raum bei.</p>
+        <div id="game-lobby" class="game-panel">
+          <h4>Spielraum</h4>
+          <button id="game-create-room" type="button">＋ Spielraum erstellen</button>
+          <div class="game-join-row">
+            <label for="game-room-code">Raum-ID eingeben</label>
+            <input id="game-room-code" type="text" autocomplete="off" placeholder="UUID des Spielraums">
+            <button id="game-join-room" class="secondary" type="button">Beitreten</button>
+          </div>
+          <p class="game-help">Der Spielleiter teilt die Raum-ID mit der Crew. Maximal 15 Teilnehmer pro Spielraum.</p>
+        </div>
+        <div id="game-room-panel" class="game-panel hidden">
+          <div class="game-room-code-row"><div><span class="game-kicker">DEINE SPIELRAUM-ID</span><strong id="game-room-code-display"></strong></div><button id="game-copy-room" class="small-button secondary" type="button">ID kopieren</button></div>
+          <div class="game-score-heading"><h4>Spieler &amp; Punktestand</h4><button id="game-refresh" class="small-button secondary" type="button">Aktualisieren</button></div>
+          <div id="game-players" class="game-players"></div>
+          <div id="game-host-controls" class="game-host-controls hidden">
+            <h4>Spielleiter-Steuerung</h4>
+            <label for="game-category">Begriffskategorie</label>
+            <select id="game-category">
+              <option value="Prominente">Prominente</option>
+              <option value="Filme">Filme</option>
+              <option value="Serien">Serien</option>
+              <option value="Tiere">Tiere</option>
+              <option value="Gegenstände">Gegenstände</option>
+            </select>
+            <button id="game-assign-start" type="button">🎲 Begriffe verteilen &amp; Spiel starten</button>
+            <div class="game-host-actions"><button id="game-skip" class="secondary" type="button">Spieler überspringen</button><button id="game-end" class="danger" type="button">Spiel beenden</button></div>
+          </div>
+          <div id="game-active-panel" class="game-active-panel hidden">
+            <div class="game-turn-banner"><span class="game-kicker">JETZT AN DER REIHE</span><strong id="game-current-player">–</strong></div>
+            <div id="game-your-word-panel" class="game-your-word hidden"><span class="game-kicker">DEIN GEHEIMER BEGRIFF</span><strong id="game-your-word"></strong><span>Nur du siehst diesen Begriff nicht – die anderen sehen ihn.</span></div>
+            <div id="game-visible-words" class="game-visible-words"></div>
+            <div id="game-answer-panel" class="game-answer-panel hidden">
+              <label for="game-answer">Deine Antwort</label>
+              <form id="game-answer-form"><input id="game-answer" type="text" maxlength="100" required placeholder="Welcher Begriff bin ich?"><button type="submit">Antwort prüfen</button></form>
+            </div>
+            <div id="game-hint-panel" class="game-hint-panel">
+              <h4>Hinweise für den aktiven Spieler</h4>
+              <div id="game-hints" class="game-hints"><p class="muted">Noch keine Hinweise.</p></div>
+              <form id="game-hint-form"><label for="game-hint-input">Hinweis schreiben</label><textarea id="game-hint-input" maxlength="300" rows="2" placeholder="Gib dem Spieler einen hilfreichen Hinweis …" required></textarea><button type="submit">Hinweis senden</button></form>
+            </div>
+          </div>
+          <div id="game-finished-panel" class="game-finished-panel hidden"><h4>🏆 Spiel beendet</h4><p>Alle Spielergebnisse sind in der Übersicht sichtbar.</p></div>
+          <button id="game-leave-room" class="secondary" type="button">Spielraum verlassen</button>
+        </div>
       </section>
       <section id="chat-view" class="chat-view hidden" aria-labelledby="chat-title">
         <div class="chat-header"><button id="back-to-lounge-button" class="small-button secondary" type="button">← Lounge</button><div><p class="eyebrow">SARYA COMMUNITY</p><h3 id="chat-title">💬 Gemeinsamer Chat</h3></div><span class="chat-live-label"><span class="online-live-dot"></span> Live</span></div>
