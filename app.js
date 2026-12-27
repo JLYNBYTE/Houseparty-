@@ -562,7 +562,7 @@ async function joinGameRoom() {
   const roomId = $("#game-room-code").value.trim();
   if (!roomId) { setGameStatus("Bitte gib zuerst eine Spielraum-ID ein."); return; }
   const button = $("#game-join-room"); button.disabled = true;
-  const { data, error } = await supabase.rpc("sarya_game_join_room", { p_room_id: roomId });
+  const { data, error } = await supabase.rpc("sarya_game_join_room", { target_room_id: roomId });
   button.disabled = false;
   if (error) { setGameStatus(`Beitritt fehlgeschlagen: ${gameErrorMessage(error)}`); return; }
   currentGameRoomId = roomId;
