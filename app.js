@@ -333,13 +333,9 @@ async function joinVideoRoom() {
     cameraFacingMode = "user";
     await room.localParticipant.setCameraEnabled(true);
     await room.localParticipant.setMicrophoneEnabled(true);
-
-    // Lokale Kamera direkt an die eigene Teilnehmer-Kachel binden.
     const localVideoPublication = [...room.localParticipant.trackPublications.values()]
       .find((publication) => publication.kind === Track.Kind.Video);
-    if (localVideoPublication?.track) {
-      attachVideo(localVideoPublication.track, room.localParticipant, true);
-    }
+    if (localVideoPublication?.track) attachVideo(localVideoPublication.track, room.localParticipant, true);
     micEnabled = true; cameraEnabled = true;
     videoJoinButton.classList.add("hidden"); videoJoinButton.disabled = false;
     videoLeaveButton.classList.remove("hidden"); videoMicButton.classList.remove("hidden"); videoCameraButton.classList.remove("hidden");
@@ -372,20 +368,15 @@ async function toggleVideoMic() {
 }
 async function toggleVideoCamera() {
   if (!livekitRoom) return;
-
   const nextState = !cameraEnabled;
   videoCameraButton.disabled = true;
-
   try {
     await livekitRoom.localParticipant.setCameraEnabled(nextState);
     cameraEnabled = nextState;
-
     const tile = makeVideoTile(livekitRoom.localParticipant, true);
-
     if (cameraEnabled) {
       const publication = [...livekitRoom.localParticipant.trackPublications.values()]
         .find((item) => item.kind === Track.Kind.Video);
-
       if (publication?.track) {
         attachVideo(publication.track, livekitRoom.localParticipant, true);
         setVideoStatus("Kamera ist eingeschaltet.");
@@ -393,12 +384,10 @@ async function toggleVideoCamera() {
         tile.placeholder.classList.remove("hidden");
         setVideoStatus("Kamera wurde aktiviert, aber das Videobild ist noch nicht verfügbar.");
       }
-
       videoCameraButton.textContent = "📷 Kamera ausschalten";
     } else {
       tile.media.querySelectorAll("video").forEach((video) => {
-        video.srcObject = null;
-        video.remove();
+        video.srcObject = null; video.remove();
       });
       tile.placeholder.classList.remove("hidden");
       videoCameraButton.textContent = "🚫 Kamera einschalten";
@@ -406,32 +395,21 @@ async function toggleVideoCamera() {
     }
   } catch (error) {
     setVideoStatus(`Kamera konnte nicht geändert werden: ${error.message}`);
-  } finally {
-    videoCameraButton.disabled = false;
-  }
+  } finally { videoCameraButton.disabled = false; }
 }
-
-
 async function switchVideoCamera() {
   if (!livekitRoom || !cameraEnabled) {
     setVideoStatus("Schalte zuerst die Kamera ein.");
-    $("#video-switch-camera-button").value = cameraFacingMode;
-    return;
+    $("#video-switch-camera-button").value = cameraFacingMode; return;
   }
-
   const publication = [...livekitRoom.localParticipant.trackPublications.values()]
     .find((item) => item.kind === Track.Kind.Video);
-
   if (!publication?.track) {
     setVideoStatus("Der lokale Kamerastream ist nicht verfügbar.");
-    $("#video-switch-camera-button").value = cameraFacingMode;
-    return;
+    $("#video-switch-camera-button").value = cameraFacingMode; return;
   }
-
-  const select = $("#video-switch-camera-button");
-  const nextFacingMode = select.value;
+  const select = $("#video-switch-camera-button"), nextFacingMode = select.value;
   select.disabled = true;
-
   try {
     await publication.track.restartTrack({ facingMode: nextFacingMode });
     cameraFacingMode = nextFacingMode;
@@ -440,18 +418,13 @@ async function switchVideoCamera() {
   } catch (error) {
     select.value = cameraFacingMode;
     setVideoStatus(`Kamera konnte nicht gewechselt werden: ${error.message}`);
-  } finally {
-    select.disabled = false;
-  }
+  } finally { select.disabled = false; }
 }
-
 
 /* SARYA game: "Wer bin ich?" */
 const gameView = $("#game-view");
 const gameStatus = $("#game-status");
-let currentGameRoomId = null;
-let currentGameState = null;
-let currentGameIsHost = false;
+let currentGameRoomId = null, currentGameState = null, currentGameIsHost = false;
 let gameRefreshTimer = null;
 const gameWordBank = {
   "Prominente": ["Taylor Swift", "Dwayne Johnson", "Beyoncé", "Ed Sheeran", "Rihanna", "Keanu Reeves", "Adele", "Leonardo DiCaprio", "Helene Fischer", "Tom Holland", "Shakira", "Chris Hemsworth", "Lady Gaga", "Eminem", "Zendaya", "Harry Styles"],
@@ -460,7 +433,6 @@ const gameWordBank = {
   "Tiere": ["Elefant", "Pinguin", "Giraffe", "Känguru", "Delfin", "Faultier", "Krokodil", "Eule", "Koala", "Flamingo", "Waschbär", "Löwe", "Fledermaus", "Schildkröte"],
   "Gegenstände": ["Staubsauger", "Zahnbürste", "Regenschirm", "Mikrowelle", "Sonnenbrille", "Fernbedienung", "Kopfhörer", "Kühlschrank", "Schlüssel", "Toaster", "Schlafsack", "Koffer", "Taschenlampe", "Föhn"]
 };
-
 function setGameStatus(message) { if (gameStatus) gameStatus.textContent = message; }
 function showGame() {
   loungeCard.classList.add("hidden"); chatView.classList.add("hidden"); videoView.classList.add("hidden");
@@ -473,11 +445,14 @@ function stopGameRefresh() {
 }
 function startGameRefresh() {
   stopGameRefresh();
-  gameRefreshTimer = setInterval(() => { if (!gameView.classList.contains("hidden") && currentGameRoomId) refreshGameState(true); }, 5000);
+  gameRefreshTimer = setInterval(() => {
+    if (!gameView.classList.contains("hidden") && currentGameRoomId) refreshGameState(true);
+  }, 5000);
 }
 function gameErrorMessage(error) {
   const message = error?.message || String(error || "Unbekannter Fehler");
-  if (/Freigeschaltete Anmeldung|approved|Anmeldung erforderlich/i.test(message)) return "Bitte melde dich mit einem freigeschalteten Mitgliedskonto an.";
+  if (/Freigeschaltete Anmeldung|approved|Anmeldung erforderlich/i.test(message))
+    return "Bitte melde dich mit einem freigeschalteten Mitgliedskonto an.";
   return message;
 }
 function extractRoomId(data) {
@@ -495,8 +470,10 @@ function renderGamePlayers(players, currentTurn) {
   for (const player of players) {
     const row = document.createElement("div"); row.className = "game-player";
     if (player.turn_order === currentTurn && currentGameState?.status === "active") row.classList.add("is-current");
-    const name = document.createElement("strong"); name.textContent = `${player.display_name || "Mitglied"}${player.user_id === currentUserId ? " (Du)" : ""}`;
-    const state = document.createElement("span"); state.className = "game-player-state"; state.textContent = player.solved ? "Fertig" : (player.turn_order === currentTurn && currentGameState?.status === "active" ? "Am Zug" : `Platz ${player.turn_order}`);
+    const name = document.createElement("strong");
+    name.textContent = `${player.display_name || "Mitglied"}${player.user_id === currentUserId ? " (Du)" : ""}`;
+    const state = document.createElement("span"); state.className = "game-player-state";
+    state.textContent = player.solved ? "Fertig" : (player.turn_order === currentTurn && currentGameState?.status === "active" ? "Am Zug" : `Platz ${player.turn_order}`);
     const score = document.createElement("span"); score.className = "game-player-score"; score.textContent = `${Number(player.score || 0)} P.`;
     row.append(name, state, score); container.append(row);
   }
@@ -506,8 +483,14 @@ async function refreshGameState(silent = false) {
   const { data, error } = await supabase.rpc("sarya_game_get_state", { p_room_id: currentGameRoomId });
   if (error) { if (!silent) setGameStatus(`Spielstand konnte nicht geladen werden: ${gameErrorMessage(error)}`); return; }
   currentGameState = data;
-  const { data: hostCheck, error: hostCheckError } = await supabase.rpc("sarya_game_is_host", { p_room_id: currentGameRoomId });
+
+  // Wichtig: Der RPC-Parameter heißt in Supabase target_room_id, nicht p_room_id.
+  const { data: hostCheck, error: hostCheckError } = await supabase.rpc("sarya_game_is_host", {
+    target_room_id: currentGameRoomId
+  });
   currentGameIsHost = !hostCheckError && hostCheck === true;
+  if (hostCheckError) console.error("SARYA Spielleiter-Prüfung:", hostCheckError);
+
   $("#game-lobby").classList.add("hidden"); $("#game-room-panel").classList.remove("hidden");
   $("#game-room-code-display").textContent = currentGameRoomId;
   renderGamePlayers(data.players || [], data.current_turn);
@@ -554,7 +537,7 @@ async function createGameRoom() {
   button.disabled = false;
   if (error) { setGameStatus(`Spielraum konnte nicht erstellt werden: ${gameErrorMessage(error)}`); return; }
   const roomId = extractRoomId(data);
-  if (!roomId) { setGameStatus("Spielraum wurde erstellt, aber die Raum-ID konnte nicht aus der Serverantwort gelesen werden. Bitte sende mir die Fehlermeldung/Antwort."); return; }
+  if (!roomId) { setGameStatus("Spielraum wurde erstellt, aber die Raum-ID konnte nicht aus der Serverantwort gelesen werden."); return; }
   currentGameRoomId = roomId; $("#game-room-code").value = roomId;
   await refreshGameState(); startGameRefresh();
 }
@@ -571,11 +554,14 @@ async function joinGameRoom() {
 }
 async function assignWordsAndStart() {
   if (!currentGameRoomId || !currentGameState?.players?.length) return;
-  const players = currentGameState.players;
-  const category = $("#game-category").value;
+  const players = currentGameState.players, category = $("#game-category").value;
   const source = [...gameWordBank[category]];
-  if (players.length > source.length) { setGameStatus(`Für diese Kategorie gibt es aktuell nur ${source.length} Begriffe. Wähle eine andere Kategorie.`); return; }
-  for (let i = source.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [source[i], source[j]] = [source[j], source[i]]; }
+  if (players.length > source.length) {
+    setGameStatus(`Für diese Kategorie gibt es aktuell nur ${source.length} Begriffe. Wähle eine andere Kategorie.`); return;
+  }
+  for (let i = source.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1)); [source[i], source[j]] = [source[j], source[i]];
+  }
   const assignments = players.map((player, index) => ({ player_id: player.player_id, word: source[index], category }));
   const button = $("#game-assign-start"); button.disabled = true;
   const { error: assignError } = await supabase.rpc("sarya_game_assign_words", { p_room_id: currentGameRoomId, p_assignments: assignments });
@@ -637,7 +623,8 @@ async function renderSession(session) {
       currentProfile = null; memberStatus.textContent = "Dein Profil konnte nicht geladen werden.";
       memberMessage.textContent = error?.message ?? "Kein Profil gefunden."; return;
     }
-    currentProfile = profile; welcomeTitle.textContent = `Hallo, ${profile.display_name}`;
+    currentProfile = profile; currentUserId = session.user.id;
+    welcomeTitle.textContent = `Hallo, ${profile.display_name}`;
     if (profile.status === "approved") {
       memberStatus.textContent = profile.role === "admin" ? "Administrator · Zugang freigeschaltet" : "Mitglied · Zugang freigeschaltet";
       loungeCard.classList.remove("hidden"); memberMessage.textContent = "";
@@ -678,7 +665,6 @@ videoLeaveButton.addEventListener("click", leaveVideoRoom);
 videoMicButton.addEventListener("click", toggleVideoMic);
 videoCameraButton.addEventListener("click", toggleVideoCamera);
 $("#video-switch-camera-button").addEventListener("change", switchVideoCamera);
-
 
 $("#open-game-button").addEventListener("click", showGame);
 $("#back-from-game-button").addEventListener("click", showLounge);
