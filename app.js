@@ -647,6 +647,8 @@ async function renderSession(session) {
     currentProfile = profile; currentUserId = session.user.id;
     welcomeTitle.textContent = `Hallo, ${profile.display_name}`;
     if (profile.status === "approved") {
+      $("#bottom-nav").classList.remove("hidden");
+      setActiveNav("home");
       memberStatus.textContent = profile.role === "admin" ? "Administrator · Zugang freigeschaltet" : "Mitglied · Zugang freigeschaltet";
       loungeCard.classList.remove("hidden"); memberMessage.textContent = "";
       if (profile.role === "admin") { adminView.classList.remove("hidden"); await loadMembers(); }
