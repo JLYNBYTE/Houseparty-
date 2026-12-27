@@ -326,6 +326,13 @@ async function joinVideoRoom() {
     }
     await room.localParticipant.setCameraEnabled(true);
     await room.localParticipant.setMicrophoneEnabled(true);
+
+    // Lokale Kamera direkt an die eigene Teilnehmer-Kachel binden.
+    const localVideoPublication = [...room.localParticipant.trackPublications.values()]
+      .find((publication) => publication.kind === Track.Kind.Video);
+    if (localVideoPublication?.track) {
+      attachVideo(localVideoPublication.track, room.localParticipant, true);
+    }
     micEnabled = true; cameraEnabled = true;
     videoJoinButton.classList.add("hidden"); videoJoinButton.disabled = false;
     videoLeaveButton.classList.remove("hidden"); videoMicButton.classList.remove("hidden"); videoCameraButton.classList.remove("hidden");
@@ -355,11 +362,43 @@ async function toggleVideoMic() {
 }
 async function toggleVideoCamera() {
   if (!livekitRoom) return;
+
+  const nextState = !cameraEnabled;
+  videoCameraButton.disabled = true;
+
   try {
-    cameraEnabled = !cameraEnabled; await livekitRoom.localParticipant.setCameraEnabled(cameraEnabled);
-    videoCameraButton.textContent = cameraEnabled ? "📷 Kamera ausschalten" : "🚫 Kamera einschalten";
-    if (!cameraEnabled) makeVideoTile(livekitRoom.localParticipant, true).placeholder.classList.remove("hidden");
-  } catch (error) { cameraEnabled = !cameraEnabled; setVideoStatus(`Kamera konnte nicht geändert werden: ${error.message}`); }
+    await livekitRoom.localParticipant.setCameraEnabled(nextState);
+    cameraEnabled = nextState;
+
+    const tile = makeVideoTile(livekitRoom.localParticipant, true);
+
+    if (cameraEnabled) {
+      const publication = [...livekitRoom.localParticipant.trackPublications.values()]
+        .find((item) => item.kind === Track.Kind.Video);
+
+      if (publication?.track) {
+        attachVideo(publication.track, livekitRoom.localParticipant, true);
+        setVideoStatus("Kamera ist eingeschaltet.");
+      } else {
+        tile.placeholder.classList.remove("hidden");
+        setVideoStatus("Kamera wurde aktiviert, aber das Videobild ist noch nicht verfügbar.");
+      }
+
+      videoCameraButton.textContent = "📷 Kamera ausschalten";
+    } else {
+      tile.media.querySelectorAll("video").forEach((video) => {
+        video.srcObject = null;
+        video.remove();
+      });
+      tile.placeholder.classList.remove("hidden");
+      videoCameraButton.textContent = "🚫 Kamera einschalten";
+      setVideoStatus("Kamera ist ausgeschaltet.");
+    }
+  } catch (error) {
+    setVideoStatus(`Kamera konnte nicht geändert werden: ${error.message}`);
+  } finally {
+    videoCameraButton.disabled = false;
+  }
 }
 
 async function renderSession(session) {
